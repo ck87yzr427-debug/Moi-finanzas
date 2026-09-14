@@ -1,0 +1,151 @@
+// Project collections and purchases use the existing movements ledger.
+function financeMetric(label,value,detail=""){
+  return `<div class="card"><div class="muted">${label}</div><strong>${eur(value)}</strong>${detail?`<div class="muted">${detail}</div>`:""}</div>`;
+}
+function projectFinanceMarkup(p){
+  const F=MoiFinance, agreed=F.projectRevenue(db,p), collected=F.projectCollected(db,p);
+  const costs=projectExpenses(p.id), remaining=F.projectPending(db,p), over=F.projectOverpayment(db,p);
+  const planned=travelEstimateForProject(p).total+Number(p.estimatedOtherCosts||0);
+  const hourly=actualHourlyProfit(p);
+  const movements=db.movements.filter(m=>m.projectId===p.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const payments=movements.filter(m=>m.type==="ingreso");
+  const purchases=movements.filter(m=>m.type==="gasto");
+  function history(rows){return rows.length?rows.map(m=>`<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${m.investment?"Inversión":m.incomeKind==="payment"?"Abono":escapeHtml(m.category||m.type)}</div></div><div><strong>${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-edit-movement="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-delete-movement="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`).join(""):'<p class="muted">Todavía no hay movimientos registrados.</p>';}
+  return `<div class="section-heading"><div><div class="muted">${escapeHtml(p.client||"Sin cliente")} · ${escapeHtml(p.status)}</div><h2>${escapeHtml(p.name)}</h2></div><button type="button" class="secondary small" data-project-action="close">Cerrar</button></div>
+    <div class="finance-metrics">${financeMetric(projectExtraIncome(p.id)>0?"Acordado + extras":"Acordado",agreed)}${financeMetric("Cobrado",collected)}${financeMetric("Pendiente",remaining)}</div>
+    ${over>0?`<p class="finance-help">Hay ${eur(over)} cobrados por encima del importe acordado. Revisa los abonos o el precio del proyecto.</p>`:""}
+    ${p.paymentTracking!==true?'<div class="calc-result"><strong>Revisa los cobros anteriores</strong><p class="muted">El importe de la versión anterior se conserva como cobrado hasta que lo revises. Puedes corregirlo en «Editar proyecto» → «Cobros anteriores».</p></div>':""}
+    <div class="toolbar section"><button type="button" data-project-action="payment">+ Registrar abono</button><button type="button" class="secondary" data-project-action="expense">+ Gasto / material</button><button type="button" class="secondary" data-project-action="edit">Editar proyecto</button></div>
+    <div class="finance-metrics">${financeMetric("Costes reales",costs)}${financeMetric("Beneficio",profit(p))}${financeMetric("Caja del proyecto",projectCashAvailable(p))}</div>
+    <p class="muted finance-help">Beneficio: acordado menos costes, incluido lo pendiente de cobro. Caja: cobrado menos salidas y retiradas.</p>
+    <details class="compact-section" open><summary>Materiales y compras previstas (${(p.plannedItems||[]).length})</summary>
+      <p class="muted finance-help">El material previsto reduce el beneficio estimado. Al comprarlo, registra su coste real una sola vez; no se suman previsión y compra.</p>
+      ${(p.plannedItems||[]).map((item,index)=>{
+        const spent=db.movements.filter(m=>item.id&&m.plannedItemId===item.id&&m.projectId===p.id&&m.type==="gasto").reduce((s,m)=>s+Number(m.amount||0),0);
+        return `<div class="finance-line"><div><strong>${escapeHtml(item.name||"Material")}</strong><div class="muted">${Number(item.qty||0)} ${escapeHtml(item.unit||"unidad")} × ${eur(item.unitPrice)} · Previsto ${eur(Number(item.qty||0)*Number(item.unitPrice||0))}</div><div class="muted">Compras registradas: ${eur(spent)}</div></div><button type="button" class="secondary small" data-buy-item="${index}">${spent>0?"+ Otra compra":"Registrar compra"}</button></div>`;
+      }).join("")||'<p class="muted">Puedes añadir materiales previstos al editar el proyecto o registrar una compra directamente.</p>'}
+      <button type="button" class="secondary small section" data-project-action="materials">Editar materiales y precios</button><p></p>
+    </details>
+    <details class="compact-section"><summary>Abonos e ingresos (${payments.length})</summary>
+      ${F.initialCollected(p)>0?`<p class="muted">Cobro inicial anterior: ${eur(F.initialCollected(p))}. Se conserva sin inventar una fecha.</p>`:""}${history(payments)}
+    </details>
+    <details class="compact-section"><summary>Gastos y compras (${purchases.length})</summary>${history(purchases)}</details>
+    <details class="compact-section"><summary>Previsión y rentabilidad</summary>
+      <div class="finance-line"><span>Costes previstos</span><strong>${eur(planned)}</strong></div>
+      <div class="finance-line"><span>Beneficio previsto</span><strong>${eur(projectedProfit(p))}</strong></div>
+      <div class="finance-line"><span>Desviación de costes (real − previsto)</span><strong>${eur(costs-planned)}</strong></div>
+      <div class="finance-line"><span>Horas previstas / reales</span><strong>${Number(p.estimatedHours||0)} / ${Number(p.actualHours||0)} h</strong></div>
+      <div class="finance-line"><span>Margen por hora real</span><strong>${hourly!==null?eur(hourly)+"/h":"—"}</strong></div>
+      <p class="muted">El margen usa el precio acordado y los costes reales registrados. Puede incluir dinero pendiente de cobrar.</p>
+      <p class="muted">Desplazamiento previsto: ${travelEstimateForProject(p).totalKm.toFixed(1)} km · ${eur(travelEstimateForProject(p).total)}</p>
+    </details>
+    <details class="compact-section"><summary>Notas y otras acciones</summary><p>${escapeHtml(p.notes||"Sin notas")}</p>
+      ${p.finalNotes?`<p>${escapeHtml(p.finalNotes)}</p>`:""}<p class="muted">Retirado a Personal: ${eur(projectTransfers(p.id))}</p>
+      <div class="toolbar"><button type="button" class="secondary" data-project-action="transfer">Pasar a Personal</button><button type="button" class="danger" data-project-action="delete">Eliminar proyecto</button></div><p></p>
+    </details>`;
+}
+function bindProjectFinance(p){
+  projectDetail.querySelectorAll("[data-project-action]").forEach(button=>button.onclick=()=>{
+    const action=button.dataset.projectAction;
+    if(action==="close")projectDetailDialog.close();
+    if(action==="payment")openPayment(p.id);
+    if(action==="expense")addExpenseForProject(p.id);
+    if(action==="edit"||action==="materials"){editProject(p.id);if(action==="materials")projectMaterialsDetails.open=true;}
+    if(action==="transfer"){projectDetailDialog.close();openTransferForProject(p.id);}
+    if(action==="delete")deleteProject(p.id);
+  });
+  projectDetail.querySelectorAll("[data-buy-item]").forEach(button=>button.onclick=()=>{
+    const index=Number(button.dataset.buyItem),item=p.plannedItems[index];
+    addExpenseForProject(p.id);
+    movementDialog.dataset.plannedIndex=String(index);
+    movementDialog.dataset.plannedProjectId=p.id;
+    movementDialog.dataset.plannedItemId=item.id||uid();
+    movementConcept.value=item.name||"Compra de material";
+    const estimate=Number(item.qty||0)*Number(item.unitPrice||0);
+    movementAmount.value=estimate>0?estimate.toFixed(2):"";
+    movementCategory.value="Materiales";
+    movementNotes.value=`Previsión: ${Number(item.qty||0)} ${item.unit||"unidad"}. Revisa el importe realmente pagado.`;
+    movementForm.querySelector("h2").textContent="Registrar compra de material";
+  });
+  projectDetail.querySelectorAll("[data-edit-movement]").forEach(b=>b.onclick=()=>editMovement(b.dataset.editMovement,p.id));
+  projectDetail.querySelectorAll("[data-delete-movement]").forEach(b=>b.onclick=()=>{deleteMovement(b.dataset.deleteMovement);showProject(p.id);});
+}
+function openPayment(id,movementId=""){
+  const p=db.projects.find(x=>x.id===id);if(!p)return;
+  projectDetailDialog.close();
+  paymentForm.reset();paymentProjectId.value=id;paymentMovementId.value=movementId;paymentProjectName.textContent=p.name;
+  paymentDate.value=today();paymentConcept.value="Abono del proyecto";
+  paymentLegacyWrap.hidden=p.paymentTracking===true;
+  paymentLegacyChoice.required=p.paymentTracking!==true;
+  updatePaymentPreview();paymentDialog.showModal();
+}
+function updatePaymentPreview(){
+  const p=db.projects.find(x=>x.id===paymentProjectId.value);if(!p)return;
+  const preview=p.paymentTracking===true?p:{...p,paymentTracking:true,legacyCollected:paymentLegacyChoice.value==="agreed"?0:MoiFinance.initialCollected(p)};
+  const previewDB={...db,movements:db.movements.filter(m=>m.id!==paymentMovementId.value)};
+  const pending=MoiFinance.projectPending(previewDB,preview);
+  const entered=Number(paymentAmount.value||0);
+  paymentPending.textContent=`Pendiente: ${eur(pending)} · Tras este abono: ${eur(Math.max(0,pending-entered))}${entered>pending?" · Supera el pendiente en "+eur(entered-pending):""}`;
+}
+paymentAmount.addEventListener("input",updatePaymentPreview);
+paymentLegacyChoice.addEventListener("change",updatePaymentPreview);
+cancelPayment.onclick=()=>{paymentDialog.close();showProject(paymentProjectId.value);};
+paymentForm.addEventListener("submit",event=>{
+  event.preventDefault();
+  const p=db.projects.find(x=>x.id===paymentProjectId.value),amount=Number(paymentAmount.value);
+  if(!p||!Number.isFinite(amount)||amount<=0||!paymentConcept.value.trim())return;
+  if(p.paymentTracking!==true&&!paymentLegacyChoice.value)return;
+  if(p.paymentTracking!==true){p.legacyCollected=paymentLegacyChoice.value==="agreed"?0:MoiFinance.initialCollected(p);p.paymentTracking=true;}
+  const existing=db.movements.find(m=>m.id===paymentMovementId.value);
+  const movement={...existing,id:existing?.id||uid(),type:"ingreso",incomeKind:"payment",amount:MoiFinance.amount(amount),date:paymentDate.value,category:"Cobro de proyecto",concept:paymentConcept.value.trim(),projectId:p.id,projectCost:"no",costType:"directo",investment:false,notes:existing?.notes||""};
+  delete movement.plannedItemId;
+  if(existing)db.movements[db.movements.indexOf(existing)]=movement;else db.movements.push(movement);
+  paymentDialog.close();saveDB();showProject(p.id);
+});
+function updateMovementContext(){
+  const income=movementType.value==="ingreso"&&!!movementProject.value;
+  movementIncomeWrap.classList.toggle("hidden",!income);
+  movementCostWrap.classList.toggle("hidden",movementType.value!=="gasto");
+  movementIncomeHint.textContent=movementIncomeKind.value==="payment"?"Reduce lo pendiente de cobrar sin aumentar el precio acordado.":"Aumenta el importe total del trabajo y se registra como cobrado.";
+  movementInvestmentWrap.hidden=movementType.value!=="gasto";
+  const investment=movementInvestment.checked&&movementType.value==="gasto";
+  movementInvestmentHint.hidden=!investment;
+}
+function openToolInvestment(){
+  openMovement();movementDialog.dataset.investment="true";
+  movementInvestment.checked=true;
+  movementForm.querySelector("h2").textContent="Comprar herramienta / equipo";
+  movementCategory.value="Herramientas";movementCostType.value="herramienta";movementProjectCost.value="no";
+  movementConcept.placeholder="Ej. Taladro, escalera, lijadora…";
+  updateMovementContext();
+}
+function editMovement(id,returnProject=""){
+  const m=db.movements.find(x=>x.id===id);if(!m)return;
+  projectDetailDialog.close();openMovement();
+  movementDialog.dataset.returnProject=returnProject;
+  movementDialog.dataset.investment=String(!!m.investment);
+  movementInvestment.checked=!!m.investment;
+  movementForm.querySelector("h2").textContent=m.investment?"Editar compra de herramienta":"Editar movimiento";
+  movementId.value=m.id;movementType.value=m.type;movementAmount.value=m.amount;movementDate.value=m.date;
+  if(![...movementCategory.options].some(o=>o.value===m.category))movementCategory.add(new Option(m.category,m.category));
+  movementCategory.value=m.category;movementConcept.value=m.concept;movementProject.value=m.projectId||"";
+  movementProjectCost.value=m.projectCost||"no";movementCostType.value=m.costType||"directo";
+  movementIncomeKind.value=m.incomeKind||"extra";movementNotes.value=m.notes||"";
+  updateMovementContext();
+}
+function renderInvestments(){
+  const investments=MoiFinance.investments(db).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const collected=db.projects.reduce((s,p)=>s+MoiFinance.initialCollected(p),0)+db.movements.filter(m=>m.type==="ingreso").reduce((s,m)=>s+Number(m.amount),0);
+  const outflows=db.movements.filter(m=>m.type==="gasto").reduce((s,m)=>s+Number(m.amount),0);
+  workMetrics.innerHTML=financeMetric("Cobrado en Trabajo",collected)+financeMetric("Compras y gastos",outflows)+financeMetric("Herramientas / inversión",MoiFinance.investmentTotal(db),"Ya incluidas en compras y gastos")+financeMetric("Trabajo disponible",totalWorkAvailable());
+  investmentSummary.textContent=`${investments.length} · ${eur(MoiFinance.investmentTotal(db))}`;
+  investmentList.innerHTML=investments.map(m=>`<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${escapeHtml(db.projects.find(p=>p.id===m.projectId)?.name||"Uso general")}</div></div><div><strong>${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-investment-edit="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-investment-delete="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`).join("")||'<p class="muted">Registra las herramientas que vas comprando para ver cuánto has invertido en tu actividad.</p>';
+  investmentList.querySelectorAll("[data-investment-edit]").forEach(b=>b.onclick=()=>editMovement(b.dataset.investmentEdit));
+  investmentList.querySelectorAll("[data-investment-delete]").forEach(b=>b.onclick=()=>deleteMovement(b.dataset.investmentDelete));
+}
+newInvestment.onclick=openToolInvestment;
+movementType.addEventListener("change",updateMovementContext);
+movementProject.addEventListener("change",updateMovementContext);
+movementIncomeKind.addEventListener("change",updateMovementContext);
+movementInvestment.addEventListener("change",()=>{if(movementInvestment.checked){movementCostType.value="herramienta";movementCategory.value="Herramientas";movementProjectCost.value="no";}updateMovementContext();});
+

@@ -1,0 +1,47 @@
+# Moi Finanzas — base del proyecto
+
+PWA en español para autónomos y reformistas: preparar trabajos y materiales, presupuestar, registrar cobros y gastos, comparar previsión con resultado y separar Trabajo de Personal.
+
+## Arquitectura que se conserva
+
+- HTML/CSS/JavaScript sin framework pesado, publicado en GitHub Pages.
+- `index.html`: pantallas, formularios, estado y sincronización.
+- `finance-core.js`: cálculos puros, sin persistencia ni mutaciones.
+- `finance-ui.js`: detalle de proyectos, abonos y herramientas; usa el estado y guardado existentes.
+- `work-assistants.js`: Pintura, Electricidad y Pladur, opcionales y plegados dentro del presupuesto. Cargado por `supabase-config.js`.
+- Supabase email/password, login fresco por apertura (`persistSession:false`). No MFA obligatorio.
+- Estado JSON en `public.app_states`; RPC `get_my_app_state()` devuelve filas y `save_my_app_state(p_payload)` deriva el usuario de `auth.uid()`.
+- Copia local inmediata en localStorage, IndexedDB y Cache API; Supabase es la fuente principal después del login. Dirty marker persistente y verificación tras guardar.
+- Solo publishable key en frontend. Sin service_role, secretos ni datos reales en el repositorio. No hay cifrado de extremo a extremo.
+
+## Reglas de evolución
+
+Revisar el código vigente antes de cambiarlo. Mantener compatibilidad con datos existentes, cambios pequeños, español y experiencia móvil. Preferir desplegables y flujos progresivos a nuevas pestañas. No rehacer módulos existentes sin necesidad.
+
+No mezclar datos entre cuentas, no indicar sincronizado sin confirmación ni sustituir una nube reciente por una copia local antigua. Un fallo de recuperación de otra cuenta mantiene la pantalla bloqueada. El inicio espera a la recuperación local antes de abrir la sincronización.
+
+Preservar exportación/importación JSON, CSV y diagnóstico. Actualizar la caché del service worker al cambiar frontend y conservar las cachés `moi-finanzas-data-*`. Eliminar un presupuesto conserva su proyecto. Eliminar un proyecto conserva movimientos y retiradas como generales, incluido su cobro inicial anterior.
+
+## Modelo desde 1.7.0
+
+- `project.revenue`: precio acordado. Los ingresos extra aumentan el total acordado; los abonos no.
+- Nuevos proyectos: `paymentTracking:true`, `legacyCollected:0`.
+- Proyectos anteriores: mantienen su importe inicial como cobrado hasta revisión expresa. La etiqueta antigua «cobrado / acordado» era ambigua; no se inventan cobros ni se borran los ingresos anteriores.
+- Abonos: movimientos `type:ingreso`, `incomeKind:payment`, asociados al proyecto.
+- Otros ingresos de proyecto: `incomeKind:extra`. Los ingresos históricos sin marca conservan su tratamiento de extra.
+- Pendiente: acordado + extras − cobrado, mínimo cero. Los sobrepagos se muestran aparte.
+- Beneficio del proyecto: acordado + extras − costes reales imputados. Puede incluir dinero por cobrar.
+- Caja del proyecto: cobrado − todas las salidas asociadas − retiradas a Personal.
+- Caja de Trabajo: cobros iniciales + todos los ingresos − todos los gastos − retiradas a Personal; incluye movimientos generales y herramientas.
+- Materiales previstos: `plannedItems` con ID estable; afectan a previsión. Cada compra es un único movimiento de gasto opcionalmente vinculado mediante `plannedItemId`; nunca se descuenta también la previsión de la caja. Eliminar una previsión conserva los gastos históricos.
+- Herramientas: gastos `investment:true`, `costType:herramienta`. Por defecto de uso general y `projectCost:no`; pueden imputarse explícitamente a un proyecto. Es seguimiento de compras e inversión, sin amortizaciones ni cálculos fiscales.
+- No hay arrays nuevos de estado ni cambios SQL/RPC. Los campos son aditivos y se exportan con el JSON; el CSV incluye tipo de ingreso, inversión e ID de material.
+
+## Ideas posteriores
+
+Ampliar asistentes a fontanería, albañilería, reformas, sanitarios o climatización sobre el motor común, cuando se solicite. Mantener revisión manual de materiales y precios. Las recomendaciones eléctricas siguen siendo orientativas y deben verificarse según REBT/ITC aplicable, instalación, fabricante y profesional competente.
+
+## Verificación
+
+Ver `TESTING.md` y `USAGE_v170.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.
+

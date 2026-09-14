@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
-  <meta name="app-version" content="1.5.1-project-edit-ux">
+  <meta name="app-version" content="1.7.0-project-payments">
   <title>Moi Finanzas</title>
-  <meta name="moi-build" content="1.3.4">
+  <meta name="moi-build" content="1.7.0">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -57,6 +57,21 @@
     .bar>span{display:block;height:100%;background:#111}
     .empty{padding:22px 0;color:var(--muted);text-align:center}
     .small{font-size:12px}
+    summary{cursor:pointer;font-weight:750;min-height:44px;padding:10px 0}
+    .section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .section-heading h2{margin:0}
+    .modal-actions{margin-top:16px;justify-content:flex-end}
+    .finance-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+    .finance-line>div{min-width:0;overflow-wrap:anywhere}
+    .finance-line .toolbar{margin-top:8px}
+    .finance-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+    .finance-metrics .card{padding:10px}
+    .finance-metrics strong{display:block;font-size:clamp(16px,4.5vw,20px);margin-top:4px;overflow-wrap:anywhere}
+    .finance-metrics .muted{font-size:12px}
+    .finance-help{line-height:1.5;margin:10px 0}
+    .metric{overflow-wrap:anywhere}
+    dialog{max-height:90dvh;overflow-y:auto;overscroll-behavior:contain}
+    @media(max-width:460px){.project{grid-template-columns:minmax(0,1fr)}.project>.right{text-align:left}.app>header{align-items:center}main>section>div:first-child{flex-wrap:wrap}.toolbar button{min-height:44px}.finance-line{flex-wrap:wrap}}
     @media(max-width:760px){
       header{padding-top:16px;padding-bottom:14px;margin-bottom:20px}
       header .muted{font-size:12px;max-width:230px;line-height:1.25}
@@ -126,7 +141,7 @@
   <header>
     <div>
       <h1>Moi Finanzas</h1>
-      <div class="muted">Presupuestos, desplazamientos, beneficio real y control semanal</div>
+      <div class="muted">Prepara trabajos, controla cobros y conoce tu beneficio</div>
     </div>
     <button id="quickExpense">+ Gasto</button>
   </header>
@@ -144,6 +159,7 @@
   </div>
   <main>
     <section id="view-dashboard">
+      <div class="toolbar" style="margin-bottom:14px"><button type="button" id="quickBudget">+ Presupuesto</button><button type="button" class="secondary" id="quickProjects">Ver mis proyectos</button></div>
       <div class="grid" id="dashboardMetrics"></div>
 
 
@@ -169,8 +185,8 @@
     <section id="view-projects" class="hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <h2>Proyectos</h2>
-          <div class="muted">Cada trabajo puede tener ingresos y todos sus gastos asociados.</div>
+          <h2>Presupuestos y proyectos</h2>
+          <div class="muted">Prepara → acuerda → registra cobros y costes.</div>
         </div>
         <button id="newProject">+ Presupuesto</button>
       </div>
@@ -180,25 +196,38 @@
     </div>
     <div id="budgetList"></div>
   </div>
-  <div class="section card" id="projectList"></div>
+  <div class="section card">
+    <div class="section-heading"><h2>Proyectos</h2><button type="button" class="secondary small" id="newDirectProject">+ Sin presupuesto</button></div>
+    <label for="projectStatusFilter">Mostrar</label>
+    <select id="projectStatusFilter"><option value="activo">En curso</option><option value="finalizado">Finalizados</option><option value="todos">Todos</option></select>
+    <div id="projectList"></div>
+  </div>
 
-      <div class="section card">
-        <h2>Rentabilidad profesional</h2>
+      <details class="section card">
+        <summary>Rentabilidad profesional</summary>
         <div class="muted">Compara lo que facturas con el tiempo que realmente inviertes.</div>
         <div id="profitabilitySummary" style="margin-top:12px"></div>
-      </div>
+      </details>
 
     </section>
 
     <section id="view-movements" class="hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <h2>Movimientos</h2>
-          <div class="muted">Ingresos, gastos, ahorro, traspasos y gastos generales.</div>
+          <h2>Dinero de Trabajo</h2>
+          <div class="muted">Cobros, compras y herramientas del negocio.</div>
         </div>
         <button id="newMovement">+ Movimiento</button>
       </div>
+      <div class="grid section" id="workMetrics"></div>
+      <details class="section card" id="investmentsSection">
+        <summary>Herramientas e inversión <span class="muted" id="investmentSummary"></span></summary>
+        <p class="muted">Equipo que compras para tu actividad. Cada compra se registra una sola vez y reduce el dinero de Trabajo.</p>
+        <button type="button" id="newInvestment">+ Comprar herramienta</button>
+        <div id="investmentList"></div>
+      </details>
       <div class="section card">
+        <h3>Historial de movimientos</h3>
         <div class="row3">
           <div><label>Desde</label><input type="date" id="filterFrom"></div>
           <div><label>Hasta</label><input type="date" id="filterTo"></div>
@@ -231,10 +260,10 @@
         <div id="personalMonthlySummary"></div>
       </div>
 
-      <div class="section card">
-        <h2>Gasto por categoría</h2>
+      <details class="section card">
+        <summary>Gasto personal por categoría</summary>
         <div id="personalCategoryBreakdown"></div>
-      </div>
+      </details>
 
       <div class="section card">
         <h2>Últimos movimientos</h2>
@@ -243,50 +272,7 @@
     </section>
 
     <section id="view-settings" class="hidden">
-      <div class="card">
-        <h2>Vehículo y desplazamientos</h2>
-        <p class="muted">Estos valores se usan por defecto al calcular el coste estimado de gasolina de cada proyecto.</p>
-        <div class="row3">
-          <div>
-            <label>Consumo medio (L/100 km)</label>
-            <input id="settingConsumption" type="number" min="0" step="0.1" placeholder="7.5">
-          </div>
-          <div>
-            <label>Precio gasolina (€/L)</label>
-            <input id="settingFuelPrice" type="number" min="0" step="0.001" placeholder="1.65">
-          </div>
-          <div>
-            <label>Coste adicional por km (€)</label>
-            <input id="settingExtraKmCost" type="number" min="0" step="0.01" placeholder="0">
-          </div>
-        </div>
-        <div class="muted" style="margin-top:8px">
-          El coste adicional por km es opcional y sirve para incluir desgaste/mantenimiento además del combustible.
-        </div>
-        <div class="toolbar" style="margin-top:14px">
-          <button id="saveVehicleSettings">Guardar vehículo</button>
-        </div>
-      </div>
-
-      <div class="card section">
-        <h2>Datos y copia de seguridad</h2>
-        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.5.1 · Persistencia estable en nube</div>
-        <p class="muted">Los datos se guardan en este dispositivo. No se conecta con ningún banco.</p>
-        <div class="toolbar">
-          <button id="exportJson">Exportar copia</button>
-          <label class="btn secondary" style="display:inline-block">
-            Importar copia
-            <input id="importJson" type="file" accept=".json" style="display:none">
-          </label>
-          <button class="secondary" id="exportCsv">Exportar CSV</button>
-          <button class="danger" id="wipeData">Borrar datos</button>
-        </div>
-        <div class="section">
-          <h3>Categorías actuales</h3>
-          <div id="categoryList"></div>
-        </div>
-      </div>
-
+      <h2>Ajustes y copias</h2>
       <div class="card section" id="cloudCard">
         <h2>Cuenta y sincronización</h2>
         <p class="muted">Modo híbrido: copia local inmediata + copia protegida en la nube cuando inicies sesión.</p>
@@ -309,13 +295,57 @@
       </div>
 
       <div class="card section">
-        <h2>Diagnóstico de almacenamiento</h2>
+        <h2>Datos y copia de seguridad</h2>
+        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.7.0 · Abonos, materiales e inversión</div>
+        <p class="muted">Los datos se guardan en este dispositivo. No se conecta con ningún banco.</p>
+        <div class="toolbar">
+          <button id="exportJson">Exportar copia</button>
+          <label class="btn secondary" style="display:inline-block">
+            Importar copia
+            <input id="importJson" type="file" accept=".json" style="display:none">
+          </label>
+          <button class="secondary" id="exportCsv">Exportar CSV</button>
+        </div>
+        <details class="section">
+          <summary>Categorías actuales</summary>
+          <div id="categoryList"></div>
+        </details>
+        <details class="section"><summary>Restablecer datos</summary><p class="muted">El borrado se sincroniza con tu cuenta. Exporta una copia si quieres conservarla.</p><button class="danger" id="wipeData">Borrar datos</button></details>
+      </div>
+
+      <details class="card section">
+        <summary>Vehículo y desplazamientos</summary>
+        <p class="muted">Estos valores se usan por defecto al calcular el coste estimado de gasolina de cada proyecto.</p>
+        <div class="row3">
+          <div>
+            <label>Consumo medio (L/100 km)</label>
+            <input id="settingConsumption" type="number" min="0" step="0.1" placeholder="7.5">
+          </div>
+          <div>
+            <label>Precio gasolina (€/L)</label>
+            <input id="settingFuelPrice" type="number" min="0" step="0.001" placeholder="1.65">
+          </div>
+          <div>
+            <label>Coste adicional por km (€)</label>
+            <input id="settingExtraKmCost" type="number" min="0" step="0.01" placeholder="0">
+          </div>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          El coste adicional por km es opcional y sirve para incluir desgaste/mantenimiento además del combustible.
+        </div>
+        <div class="toolbar" style="margin-top:14px">
+          <button id="saveVehicleSettings">Guardar vehículo</button>
+        </div>
+      </details>
+
+      <details class="card section">
+        <summary>Diagnóstico de almacenamiento</summary>
         <p class="muted">Comprueba si el iPhone está conservando realmente los datos de esta app.</p>
         <div id="storageDiagnostics" class="small"></div>
         <div class="toolbar" style="margin-top:12px">
           <button class="secondary" id="testStorageBtn" type="button">Probar almacenamiento</button>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 </div>
@@ -326,7 +356,7 @@
     <button data-view="projects">Proyectos</button>
     <button data-view="movements">Trabajo</button>
     <button data-view="personal">Personal</button>
-    <button data-view="settings">Datos</button>
+    <button data-view="settings">Ajustes</button>
   </div>
 </div>
 
@@ -349,8 +379,16 @@
       <div><label>Fecha inicio</label><input id="projectStart" type="date" required></div>
       <div><label>Fecha fin</label><input id="projectEnd" type="date"></div>
     </div>
-    <label>Importe cobrado / acordado (€)</label>
-    <input id="projectRevenue" type="number" min="0" step="0.01" placeholder="120">
+    <label for="projectAgreedAmount">Importe acordado con el cliente (€)</label>
+    <input id="projectAgreedAmount" type="number" min="0" step="0.01" placeholder="120">
+    <div class="muted">Los abonos se registran desde el detalle del proyecto.</div>
+    <details class="compact-section" id="projectLegacyDetails">
+      <summary>Cobros anteriores</summary>
+      <p class="muted" id="projectLegacyHint"></p>
+      <label for="projectLegacyCollected">Cobrado antes de registrar abonos (€)</label>
+      <input id="projectLegacyCollected" type="number" min="0" step="0.01" value="0">
+      <p class="muted">No incluyas aquí los abonos que aparecen en el historial.</p>
+    </details>
 
     <div class="row3">
       <div>
@@ -444,7 +482,7 @@
       </div>
       <div>
         <label>Importe (€)</label>
-        <input id="movementAmount" type="number" min="0" step="0.01" required>
+        <input id="movementAmount" type="number" min="0.01" step="0.01" required>
       </div>
     </div>
     <div class="row2">
@@ -455,7 +493,12 @@
     <input id="movementConcept" required placeholder="Ej. Yego para ir a buscar material">
     <label>Proyecto asociado</label>
     <select id="movementProject"></select>
-    <div class="row2">
+    <div id="movementIncomeWrap" class="hidden">
+      <label for="movementIncomeKind">Este ingreso es</label>
+      <select id="movementIncomeKind"><option value="payment">Un abono del precio acordado</option><option value="extra">Un trabajo extra cobrado, fuera del precio acordado</option></select>
+      <p class="muted" id="movementIncomeHint"></p>
+    </div>
+    <div class="row2" id="movementCostWrap">
       <div>
         <label>¿Es coste del proyecto?</label>
         <select id="movementProjectCost">
@@ -473,6 +516,8 @@
         </select>
       </div>
     </div>
+    <div class="muted" id="movementInvestmentHint" hidden>Compra de herramienta registrada como inversión. Reduce la caja de Trabajo; solo resta al margen de un proyecto si eliges imputarle el coste.</div>
+    <label id="movementInvestmentWrap"><input id="movementInvestment" type="checkbox" style="width:auto"> Registrar como inversión en herramientas / equipo</label>
     <label>Notas</label>
     <textarea id="movementNotes" rows="2" placeholder="Ej. Café durante jornada, 12 km de desplazamiento..."></textarea>
     <div class="toolbar" style="margin-top:16px;justify-content:flex-end">
@@ -558,6 +603,7 @@
 <dialog id="budgetDialog">
   <form method="dialog" class="modal" id="budgetForm">
     <h2>Preparar presupuesto</h2>
+    <div class="muted">Guarda el desglose y vuelve a editar materiales, cantidades y precios cuando lo necesites.</div>
     <input type="hidden" id="budgetId">
     <label>Nombre del proyecto</label>
     <input id="budgetName" required placeholder="Ej. Instalación de claraboya">
@@ -578,6 +624,7 @@
       <div><label>Fin previsto</label><input id="budgetEnd" type="date"></div>
     </div>
 
+    <h3 style="margin-top:18px">Mano de obra prevista</h3>
     <div class="row3">
       <div>
         <label>Planificar por</label>
@@ -593,8 +640,9 @@
     <label>Objetivo €/hora</label>
     <input id="budgetHourlyRate" type="number" min="0" step="0.5" value="25">
 
-    <div class="card" style="margin-top:14px;background:#fafafa">
-      <h3>Desplazamientos previstos</h3>
+    <details class="compact-section" id="budgetTravelDetails">
+      <summary>Desplazamientos previstos <span class="muted">opcional</span></summary>
+      <div style="padding-bottom:14px">
       <div class="row3">
         <div><label>Km casa → trabajo (solo ida)</label><input id="budgetDistanceKm" type="number" min="0" step="0.1" placeholder="25"></div>
         <div><label>Nº de días / viajes</label><input id="budgetTrips" type="number" min="1" step="1" value="1"></div>
@@ -606,12 +654,13 @@
         <div><label>Otros km previstos</label><input id="budgetExtraKm" type="number" min="0" step="0.1"></div>
       </div>
       <div id="budgetTravelPreview" style="margin-top:12px"></div>
-    </div>
+      </div>
+    </details>
 
-    <div class="card" style="margin-top:14px;background:#fafafa">
+    <div class="card" id="budgetMaterialsCard" style="margin-top:14px;background:#fafafa">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div><h3>Costes previstos</h3><div class="muted">Materiales, alquileres, consumibles y otros costes directos.</div></div>
-        <button type="button" class="secondary" id="addBudgetItem">+ Añadir</button>
+        <div><h3>Materiales y costes previstos</h3><div class="muted">Cantidad × precio por unidad. Puedes añadir, cambiar o quitar cada material.</div></div>
+        <button type="button" class="secondary" id="addBudgetItem">+ Material</button>
       </div>
       <div id="budgetItems" style="margin-top:10px"></div>
     </div>
@@ -621,11 +670,11 @@
       <div><label>Notas</label><input id="budgetNotes" placeholder="Condiciones, observaciones..."></div>
     </div>
 
-    <div id="budgetTotals" class="calc-result"></div>
+    <div id="budgetTotals" class="calc-result" aria-live="polite"></div>
 
     <div class="toolbar" style="margin-top:16px;justify-content:flex-end">
       <button type="button" class="secondary" onclick="budgetDialog.close()">Cancelar</button>
-      <button value="default">Guardar presupuesto</button>
+      <button type="submit" value="default">Guardar presupuesto</button>
     </div>
   </form>
 </dialog>
@@ -634,7 +683,7 @@
   <div class="modal">
     <div id="budgetDetail"></div>
     <div class="toolbar" style="margin-top:16px;justify-content:flex-end">
-      <button class="secondary" onclick="budgetDetailDialog.close()">Cerrar</button>
+      <button type="button" class="secondary" onclick="budgetDetailDialog.close()">Cerrar</button>
     </div>
   </div>
 </dialog>
@@ -698,6 +747,28 @@
   </div>
 </dialog>
 
+<dialog id="paymentDialog">
+  <form method="dialog" class="modal" id="paymentForm">
+    <h2>Registrar abono</h2>
+    <input type="hidden" id="paymentProjectId">
+    <input type="hidden" id="paymentMovementId">
+    <p class="muted" id="paymentProjectName"></p>
+    <div class="calc-result" id="paymentPending"></div>
+    <div id="paymentLegacyWrap" class="calc-result" hidden>
+      <label for="paymentLegacyChoice">Revisa el importe anterior antes del primer abono</label>
+      <p class="muted">La versión anterior mezclaba precio acordado y cobrado. Indica qué representaba el importe guardado; los ingresos del historial se conservan.</p>
+      <select id="paymentLegacyChoice"><option value="">Selecciona una opción</option><option value="agreed">Era el precio acordado, todavía no cobrado</option><option value="collected">Era dinero ya cobrado</option></select>
+    </div>
+    <div class="row2">
+      <div><label for="paymentAmount">Abono recibido (€)</label><input id="paymentAmount" type="number" min="0.01" step="0.01" required></div>
+      <div><label for="paymentDate">Fecha</label><input id="paymentDate" type="date" required></div>
+    </div>
+    <label for="paymentConcept">Concepto</label><input id="paymentConcept" required placeholder="Anticipo, segundo abono, pago final…">
+    <div class="toolbar modal-actions"><button type="button" class="secondary" id="cancelPayment">Cancelar</button><button type="submit">Guardar abono</button></div>
+  </form>
+</dialog>
+<script src="./finance-core.js"></script>
+<script src="./finance-ui.js"></script>
 <script>
 const CATEGORIES = [
   "Materiales","Herramientas","Gasolina","Yego/Taxi","Comida","Café/Agua",
@@ -951,25 +1022,13 @@ function startOfWeek(d){
 }
 function endOfWeek(d){let x=startOfWeek(d);x.setDate(x.getDate()+6);return x;}
 function ds(d){return d.toISOString().slice(0,10);}
-function projectExpenses(pid){
-  return db.movements.filter(m=>m.projectId===pid && m.type==="gasto" && m.projectCost==="si")
-    .reduce((a,m)=>a+Number(m.amount),0);
-}
-function projectExtraIncome(pid){
-  return db.movements.filter(m=>m.projectId===pid && m.type==="ingreso")
-    .reduce((a,m)=>a+Number(m.amount),0);
-}
-function projectRevenue(p){return Number(p.revenue||0)+projectExtraIncome(p.id)}
-function profit(p){return projectRevenue(p)-projectExpenses(p.id)}
-function projectTransfers(pid){
-  return (db.transfers||[]).filter(t=>t.projectId===pid).reduce((a,t)=>a+Number(t.amount),0);
-}
-function projectCashAvailable(p){
-  return projectRevenue(p)-projectExpenses(p.id)-projectTransfers(p.id);
-}
-function totalWorkAvailable(){
-  return db.projects.reduce((a,p)=>a+projectCashAvailable(p),0);
-}
+function projectExpenses(pid){return MoiFinance.projectExpenses(db,pid);}
+function projectExtraIncome(pid){return MoiFinance.projectExtraIncome(db,pid);}
+function getProjectRevenue(p){return MoiFinance.projectRevenue(db,p);}
+function profit(p){return MoiFinance.projectProfit(db,p);}
+function projectTransfers(pid){return MoiFinance.projectTransfers(db,pid);}
+function projectCashAvailable(p){return MoiFinance.projectCashAvailable(db,p);}
+function totalWorkAvailable(){return MoiFinance.totalWorkAvailable(db);}
 function actualHourlyProfit(p){
   const h=Number(p.actualHours||0);
   return h>0 ? profit(p)/h : null;
@@ -989,8 +1048,8 @@ function travelEstimateForProject(p){
   const factor=p.roundTrip==="no"?1:2;
   const extraKm=Number(p.extraKm||0);
   const totalKm=distance*trips*factor+extraKm;
-  const consumption=Number(p.consumption||db.settings?.consumption||0);
-  const fuelPrice=Number(p.fuelPrice||db.settings?.fuelPrice||0);
+  const consumption=Number(p.consumption??db.settings?.consumption??0);
+  const fuelPrice=Number(p.fuelPrice??db.settings?.fuelPrice??0);
   const liters=totalKm*consumption/100;
   const fuelCost=liters*fuelPrice;
   const wear=totalKm*Number(db.settings?.extraKmCost||0);
@@ -1020,14 +1079,14 @@ function updateTravelPreview(){
 
 function updateBudgetRecommendation(){
   const p={
-    revenue:Number(projectRevenue.value||0),
+    revenue:Number(projectAgreedAmount.value||0),
     distanceKm:Number(projectDistanceKm.value||0),
     trips:Number(projectTrips.value||1),
     roundTrip:projectRoundTrip.value,
     consumption:Number(projectConsumption.value||0),
     fuelPrice:Number(projectFuelPrice.value||0),
     extraKm:Number(projectExtraKm.value||0),
-    estimatedOtherCosts:Number(projectEstimatedOtherCosts.value||0),
+    estimatedOtherCosts:projectItemsTotal()+Number(projectEstimatedOtherCosts.value||0),
     estimatedHours:Number(projectEstimatedHours.value||0),
     targetHourlyRate:Number(projectTargetHourlyRate.value||0)
   };
@@ -1050,19 +1109,20 @@ function updateBudgetRecommendation(){
 function renderAll(){
   populateProjectSelects();
   renderDashboard();renderProjects();renderMovements();renderPersonal();renderSettings();
+  renderInvestments();
 }
 
 function renderDashboard(){
   const allExpense=db.movements.filter(m=>m.type==="gasto").reduce((a,m)=>a+Number(m.amount),0);
-  const allIncome=db.projects.reduce((a,p)=>a+Number(p.revenue||0),0)+db.movements.filter(m=>m.type==="ingreso").reduce((a,m)=>a+Number(m.amount),0);
+  const pending=db.projects.reduce((a,p)=>a+MoiFinance.projectPending(db,p),0);
   const active=db.projects.filter(p=>p.status==="activo");
   const projProfit=db.projects.reduce((a,p)=>a+profit(p),0);
 
   dashboardMetrics.innerHTML = `
     <div class="card"><div class="muted">Saldo personal</div><div class="metric ${personalBalance()>=0?'good':'bad'}">${eur(personalBalance())}</div></div>
     <div class="card"><div class="muted">Trabajo disponible</div><div class="metric ${totalWorkAvailable()>=0?'good':'bad'}">${eur(totalWorkAvailable())}</div></div>
-    <div class="card"><div class="muted">Beneficio proyectos</div><div class="metric ${projProfit>=0?'good':'bad'}">${eur(projProfit)}</div></div>
-    <div class="card"><div class="muted">Proyectos activos</div><div class="metric">${active.length}</div></div>`;
+    <div class="card"><div class="muted">Pendiente de cobrar</div><div class="metric">${eur(pending)}</div></div>
+    <div class="card"><div class="muted">Margen con costes reales</div><div class="metric ${projProfit>=0?'good':'bad'}">${eur(projProfit)}</div><div class="muted">Incluye importes por cobrar</div></div>`;
   financialSnapshotText.innerHTML = personalBalance()>=0
     ? `Tienes <strong>${eur(personalBalance())}</strong> en Personal y <strong>${eur(totalWorkAvailable())}</strong> todavía dentro de Trabajo.`
     : `Tu saldo Personal está en <strong>${eur(personalBalance())}</strong>. Revisa gastos e ingresos antes de retirar más dinero de Trabajo.`;
@@ -1104,7 +1164,7 @@ function renderWeekly(){
 }
 
 function projectRow(p){
-  const exp=projectExpenses(p.id), rev=projectRevenue(p), pr=rev-exp, margin=rev?pr/rev*100:0;
+  const exp=projectExpenses(p.id), rev=getProjectRevenue(p), pr=rev-exp, margin=rev?pr/rev*100:0;
   const hourly=actualHourlyProfit(p), cash=projectCashAvailable(p);
   const t=travelEstimateForProject(p), projected=projectedProfit(p);
   return `<div class="project">
@@ -1112,21 +1172,21 @@ function projectRow(p){
       <strong>${escapeHtml(p.name)}</strong><br>
       <span class="muted">${escapeHtml(p.client||"Sin cliente")} · ${p.start}</span><br>
       <span class="pill">${p.status}</span>
-      <span class="pill">Gastos reales ${eur(exp)}</span>
-      <span class="pill">Disponible ${eur(cash)}</span>
-      ${t.totalKm>0?`<span class="pill">Desplaz. prev. ${eur(t.total)}</span>`:""}
-      ${Number(p.revenue||0)>0?`<span class="pill">Benef. prev. ${eur(projected)}</span>`:""}
+      <span class="pill">Cobrado ${eur(MoiFinance.projectCollected(db,p))}</span>
+      <span class="pill">Pendiente ${eur(MoiFinance.projectPending(db,p))}</span>
+      ${p.paymentTracking!==true?'<span class="pill">Revisar cobros anteriores</span>':""}
     </div>
     <div class="right">
       <div class="${pr>=0?'good':'bad'}" style="font-weight:800">${eur(pr)}</div>
-      <div class="muted">${margin.toFixed(1)}% margen${hourly!==null?` · ${eur(hourly)}/h`:""}</div>
+      <div class="muted">Margen con costes reales · ${margin.toFixed(1)}%${hourly!==null?` · ${eur(hourly)}/h`:""}</div>
       <button class="secondary small" onclick="showProject('${p.id}')" style="margin-top:6px">Ver</button>
     </div>
   </div>`;
 }
 
 function renderProjects(){
-  projectList.innerHTML = db.projects.length ? db.projects.slice().sort((a,b)=>b.start.localeCompare(a.start)).map(projectRow).join("") : `<div class="empty">Crea tu primer proyecto.</div>`;
+  const visibleProjects=db.projects.filter(p=>projectStatusFilter.value==="todos"||p.status===projectStatusFilter.value);
+  projectList.innerHTML = visibleProjects.length ? visibleProjects.slice().sort((a,b)=>String(b.start||"").localeCompare(String(a.start||""))).map(projectRow).join("") : `<div class="empty">No hay proyectos en esta vista.</div>`;
 
   const withHours=db.projects.filter(p=>Number(p.actualHours||0)>0);
   if(!withHours.length){
@@ -1145,28 +1205,19 @@ function renderProjects(){
 
 function renderMovements(){
   const from=filterFrom.value, to=filterTo.value, pid=filterProject.value;
-  let ms=db.movements.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  let ms=db.movements.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   if(from) ms=ms.filter(m=>m.date>=from);
   if(to) ms=ms.filter(m=>m.date<=to);
   if(pid) ms=ms.filter(m=>m.projectId===pid);
-  movementTable.innerHTML = ms.length?`
-    <table>
-      <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Proyecto</th><th class="right">Importe</th><th></th></tr></thead>
-      <tbody>${ms.map(m=>{
-        const p=db.projects.find(p=>p.id===m.projectId);
-        const sign=m.type==="gasto"||m.type==="ahorro"?"-":"+";
-        return `<tr>
-          <td>${m.date}</td>
-          <td>${escapeHtml(m.concept)}</td>
-          <td>${escapeHtml(m.category||"")}</td>
-          <td>${p?escapeHtml(p.name):"—"}</td>
-          <td class="right ${m.type==="ingreso"?'good':m.type==="gasto"?'bad':''}">${sign}${eur(m.amount)}</td>
-          <td><button class="secondary small" onclick="deleteMovement('${m.id}')">×</button></td>
-        </tr>`}).join("")}</tbody>
-    </table>`:`<div class="empty">No hay movimientos para estos filtros.</div>`;
+  movementTable.innerHTML=ms.length?ms.map(m=>{
+    const p=db.projects.find(p=>p.id===m.projectId);
+    const sign=m.type==="gasto"||m.type==="ahorro"?"−":m.type==="ingreso"?"+":"↔";
+    const kind=m.investment?"Inversión":m.incomeKind==="payment"?"Abono":m.type;
+    return `<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${escapeHtml(kind)} · ${escapeHtml(m.category||"")}</div><div class="muted">${escapeHtml(p?.name||"General / sin proyecto")}</div></div><div><strong class="${m.type==="ingreso"?"good":m.type==="gasto"?"bad":""}">${sign}${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-movement-edit="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-movement-delete="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`;
+  }).join(""):'<div class="empty">No hay movimientos para estos filtros.</div>';
+  movementTable.querySelectorAll("[data-movement-edit]").forEach(b=>b.onclick=()=>editMovement(b.dataset.movementEdit));
+  movementTable.querySelectorAll("[data-movement-delete]").forEach(b=>b.onclick=()=>deleteMovement(b.dataset.movementDelete));
 }
-
-
 function personalBalance(){
   return db.personalMovements.reduce((sum,m)=>sum + (m.type==="ingreso"?Number(m.amount):-Number(m.amount)),0) + (db.transfers||[]).reduce((a,t)=>a+Number(t.amount),0);
 }
@@ -1304,7 +1355,7 @@ function populateTransferProjects(){
 }
 function updateTransferAvailable(){
   const p=db.projects.find(p=>p.id===transferProject.value);
-  transferAvailable.textContent=p?`Disponible para retirar de este proyecto: ${eur(projectCashAvailable(p))}`:"";
+  transferAvailable.textContent=p?`Disponible para retirar: ${eur(Math.max(0,Math.min(projectCashAvailable(p),totalWorkAvailable())))} · Limitado por los cobros del proyecto y la caja de Trabajo.`:"";
 }
 function openTransfer(){
   if(!db.projects.length){alert("Primero necesitas al menos un proyecto.");return;}
@@ -1319,7 +1370,7 @@ transferForm.addEventListener("submit",e=>{
   const p=db.projects.find(p=>p.id===transferProject.value);
   if(!p)return;
   const amount=Number(transferAmount.value||0);
-  const available=projectCashAvailable(p);
+  const available=Math.min(projectCashAvailable(p),totalWorkAvailable());
   if(amount<=0){alert("Introduce un importe mayor que 0.");return;}
   if(amount>available+0.0001){
     alert(`No puedes retirar ${eur(amount)}. En este proyecto hay ${eur(available)} disponibles.`);
@@ -1395,53 +1446,16 @@ function populateProjectSelects(){
 }
 
 function showProject(id){
-  const p=db.projects.find(x=>x.id===id); if(!p)return;
-  const ms=db.movements.filter(m=>m.projectId===id).sort((a,b)=>a.date.localeCompare(b.date));
-  const exp=projectExpenses(id), rev=projectRevenue(p), pr=profit(p), margin=rev?pr/rev*100:0;
-  const hourly=actualHourlyProfit(p), cash=projectCashAvailable(p), transferred=projectTransfers(id);
-  const t=travelEstimateForProject(p), projected=projectedProfit(p);
-  const by={}; ms.filter(m=>m.type==="gasto"&&m.projectCost==="si").forEach(m=>by[m.category]=(by[m.category]||0)+Number(m.amount));
-  projectDetail.innerHTML=`
-    <div class="muted">${escapeHtml(p.client||"")}</div><h2>${escapeHtml(p.name)}</h2>
-    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
-      <div class="card"><div class="muted">Ingresos</div><strong class="good">${eur(rev)}</strong></div>
-      <div class="card"><div class="muted">Costes</div><strong class="bad">${eur(exp)}</strong></div>
-      <div class="card"><div class="muted">Beneficio real</div><strong class="${pr>=0?'good':'bad'}">${eur(pr)}</strong></div>
-    </div>
-    <p><strong>Margen real registrado:</strong> ${margin.toFixed(1)}%</p>
-    <div class="card" style="background:#fafafa;margin-bottom:14px">
-      <div class="kpi-row">
-        <div><div class="muted">Horas previstas</div><strong>${Number(p.estimatedHours||0)} h</strong></div>
-        <div><div class="muted">Horas reales</div><strong>${Number(p.actualHours||0)} h</strong></div>
-        <div><div class="muted">Beneficio / hora</div><strong>${hourly!==null?`${eur(hourly)}/h`:"—"}</strong></div>
-      </div>
-      <div style="margin-top:10px"><span class="pill">Retirado a Personal ${eur(transferred)}</span><span class="pill">Disponible en Trabajo ${eur(cash)}</span></div>
-    </div>
-    ${t.totalKm>0?`
-    <div class="card" style="background:#fafafa;margin-bottom:14px">
-      <h3>Desplazamiento presupuestado</h3>
-      <div class="row3">
-        <div><div class="muted">Km totales</div><strong>${t.totalKm.toFixed(1)} km</strong></div>
-        <div><div class="muted">Combustible</div><strong>${t.liters.toFixed(2)} L · ${eur(t.fuelCost)}</strong></div>
-        <div><div class="muted">Coste total desplaz.</div><strong>${eur(t.total)}</strong></div>
-      </div>
-      <div style="margin-top:10px"><strong>Beneficio previsto al presupuestar:</strong> <span class="${projected>=0?'good':'bad'}">${eur(projected)}</span></div>
-      <div class="muted">Incluye desplazamiento previsto y otros costes previstos. Los gastos reales se registran aparte para comparar previsión vs realidad.</div>
-    </div>`:""}
-    <h3>Costes por categoría</h3>
-    ${Object.keys(by).length?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${k}</span><strong>${eur(v)}</strong></div>`).join(""):`<div class="empty">Todavía no hay costes asociados.</div>`}
-    <div class="toolbar" style="margin-top:14px">
-      <button onclick="addExpenseForProject('${id}')">+ Gasto del proyecto</button>
-      <button class="secondary" onclick="editProject('${id}')">Editar proyecto</button>
-      <button class="secondary" onclick="projectDetailDialog.close();openTransferForProject('${id}')">Pasar a Personal</button>
-      <button class="danger" onclick="deleteProject('${id}')">Eliminar proyecto</button>
-    </div>`;
-  projectDetailDialog.showModal();
+  const p=db.projects.find(x=>x.id===id);if(!p)return;
+  projectDetail.innerHTML=projectFinanceMarkup(p);
+  bindProjectFinance(p);
+  if(!projectDetailDialog.open)projectDetailDialog.showModal();
 }
-
 function deleteProject(id){
   const p=db.projects.find(x=>x.id===id);if(!p)return;
   if(!confirm('¿Eliminar el proyecto “'+p.name+'”? Los movimientos registrados se conservarán como movimientos generales.'))return;
+  const initial=MoiFinance.initialCollected(p);
+  if(initial>0)db.movements.push({id:uid(),type:"ingreso",amount:initial,date:p.start||today(),category:"Cobro anterior",concept:"Cobro anterior conservado · "+p.name,projectId:"",projectCost:"no",costType:"general",notes:"Importe inicial del proyecto eliminado. Fecha de referencia del proyecto; fecha de cobro original no registrada.",preservedProjectId:p.id});
   db.projects=db.projects.filter(x=>x.id!==id);
   db.movements=db.movements.map(m=>m.projectId===id?{...m,projectId:""}:m);
   db.transfers=(db.transfers||[]).map(t=>t.projectId===id?{...t,projectId:""}:t);
@@ -1456,6 +1470,7 @@ function openTransferForProject(id){
 function addExpenseForProject(id){
   projectDetailDialog.close(); openMovement();
   movementProject.value=id; movementType.value="gasto"; movementProjectCost.value="si";
+  movementDialog.dataset.returnProject=id;updateMovementContext();
 }
 
 let editingProjectItems=[];
@@ -1469,8 +1484,8 @@ function renderProjectItems(){
   projectPlannedItems.innerHTML=editingProjectItems.length?editingProjectItems.map((item,index)=>`
     <div class="project-item-row" data-index="${index}">
       <div class="wide"><label>Concepto</label><input class="pi-name" value="${escapeHtml(item.name||"")}" placeholder="Ej. Espuma de poliuretano"></div>
-      <div><label>Cantidad</label><input class="pi-qty" type="number" min="0" step="0.01" value="${Number(item.qty||1)}"></div>
-      <div><label>Unidad</label><select class="pi-unit">${units.map(u=>`<option ${u===(item.unit||"unidad")?"selected":""}>${u}</option>`).join("")}</select></div>
+      <div><label>Cantidad</label><input class="pi-qty" type="number" min="0" step="0.01" value="${Number(item.qty??1)}"></div>
+      <div><label>Unidad</label><select class="pi-unit">${[...new Set([...units,item.unit||"unidad"])].map(u=>`<option value="${escapeHtml(u)}" ${u===(item.unit||"unidad")?"selected":""}>${escapeHtml(u)}</option>`).join("")}</select></div>
       <div><label>Precio/u (€)</label><input class="pi-price" type="number" min="0" step="0.01" value="${Number(item.unitPrice||0)}"></div>
       <div><button type="button" class="danger pi-remove">×</button></div>
     </div>`).join(""):'<div class="empty">No hay materiales añadidos.</div>';
@@ -1478,10 +1493,10 @@ function renderProjectItems(){
   projectPlannedItems.querySelectorAll(".project-item-row").forEach(row=>{
     const i=Number(row.dataset.index);
     row.querySelector(".pi-name").oninput=e=>editingProjectItems[i].name=e.target.value;
-    row.querySelector(".pi-qty").oninput=e=>editingProjectItems[i].qty=Number(e.target.value||0);
+    row.querySelector(".pi-qty").oninput=e=>{editingProjectItems[i].qty=Number(e.target.value||0);updateBudgetRecommendation();};
     row.querySelector(".pi-unit").onchange=e=>editingProjectItems[i].unit=e.target.value;
-    row.querySelector(".pi-price").oninput=e=>editingProjectItems[i].unitPrice=Number(e.target.value||0);
-    row.querySelector(".pi-remove").onclick=()=>{editingProjectItems.splice(i,1);renderProjectItems();};
+    row.querySelector(".pi-price").oninput=e=>{editingProjectItems[i].unitPrice=Number(e.target.value||0);updateBudgetRecommendation();};
+    row.querySelector(".pi-remove").onclick=()=>{editingProjectItems.splice(i,1);renderProjectItems();updateBudgetRecommendation();};
   });
 }
 
@@ -1490,17 +1505,22 @@ function editProject(id){
   projectDetailDialog.close();
   projectId.value=p.id; projectName.value=p.name; projectClient.value=p.client||"";
   projectStatus.value=p.status; projectStart.value=p.start; projectEnd.value=p.end||"";
-  projectRevenue.value=p.revenue||"";
+  projectAgreedAmount.value=p.revenue==null?"":MoiFinance.amount(p.revenue);
+  projectLegacyCollected.value=MoiFinance.initialCollected(p);
+  projectLegacyDetails.open=p.paymentTracking!==true;
+  projectLegacyDetails.hidden=false;
+  projectLegacyHint.textContent=p.paymentTracking!==true?"El importe anterior se trataba como cobrado. Si solo era el precio acordado, indica 0; los ingresos ya registrados en el historial se conservan.":"Corrige aquí únicamente el cobro inicial anterior al historial de abonos.";
+  projectForm.querySelector("h2").textContent="Editar proyecto";
   projectEstimatedHours.value=p.estimatedHours||"";
   projectTargetHourlyRate.value=p.targetHourlyRate||"";
   projectActualHours.value=p.actualHours||"";
   projectDistanceKm.value=p.distanceKm||"";
   projectTrips.value=p.trips||1;
   projectRoundTrip.value=p.roundTrip||"si";
-  projectConsumption.value=p.consumption||db.settings?.consumption||7.5;
-  projectFuelPrice.value=p.fuelPrice||db.settings?.fuelPrice||1.65;
+  projectConsumption.value=p.consumption??db.settings?.consumption??7.5;
+  projectFuelPrice.value=p.fuelPrice??db.settings?.fuelPrice??1.65;
   projectExtraKm.value=p.extraKm||"";
-  editingProjectItems=(p.plannedItems||[]).map(x=>({...x}));
+  editingProjectItems=(p.plannedItems||[]).map(x=>({...x,id:x.id||uid()}));
   const materialTotal=projectItemsTotal(editingProjectItems);
   const additional=(p.additionalEstimatedCosts!==undefined)
     ?Number(p.additionalEstimatedCosts||0)
@@ -1516,9 +1536,11 @@ function editProject(id){
 
 function openProject(){
   projectForm.reset();projectId.value="";projectStart.value=today();projectStatus.value="activo";
+  projectForm.querySelector("h2").textContent="Nuevo proyecto";
+  projectLegacyCollected.value=0;projectLegacyDetails.hidden=true;projectLegacyDetails.open=false;
   projectTrips.value=1;projectRoundTrip.value="si";
-  projectConsumption.value=db.settings?.consumption||7.5;
-  projectFuelPrice.value=db.settings?.fuelPrice||1.65;
+  projectConsumption.value=db.settings?.consumption??7.5;
+  projectFuelPrice.value=db.settings?.fuelPrice??1.65;
   editingProjectItems=[];
   renderProjectItems();
   projectTravelDetails.open=false;
@@ -1528,41 +1550,65 @@ function openProject(){
 }
 function openMovement(){
   movementForm.reset();movementId.value="";movementDate.value=today();
+  movementForm.querySelector("h2").textContent="Registrar movimiento";
+  movementConcept.placeholder="Ej. Compra de material";
+  for(const key of ["returnProject","investment","plannedIndex","plannedItemId","plannedProjectId"])delete movementDialog.dataset[key];
   movementType.value="gasto";movementProjectCost.value="si";movementCostType.value="directo";
+  movementIncomeKind.value="payment";updateMovementContext();
   movementDialog.showModal();
 }
 
 projectForm.addEventListener("submit",e=>{
   e.preventDefault();
-  const obj={id:projectId.value||uid(),name:projectName.value.trim(),client:projectClient.value.trim(),
-    status:projectStatus.value,start:projectStart.value,end:projectEnd.value,revenue:Number(projectRevenue.value||0),
+  const existing=db.projects.find(p=>p.id===projectId.value);
+  const obj={...existing,id:projectId.value||uid(),name:projectName.value.trim(),client:projectClient.value.trim(),
+    paymentTracking:true,legacyCollected:Number(projectLegacyCollected.value||0),
+    status:projectStatus.value,start:projectStart.value,end:projectEnd.value,revenue:Number(projectAgreedAmount.value||0),
     distanceKm:Number(projectDistanceKm.value||0),trips:Number(projectTrips.value||1),roundTrip:projectRoundTrip.value,
-    consumption:Number(projectConsumption.value||db.settings?.consumption||0),fuelPrice:Number(projectFuelPrice.value||db.settings?.fuelPrice||0),
+    consumption:Number(projectConsumption.value===""?(db.settings?.consumption??0):projectConsumption.value),fuelPrice:Number(projectFuelPrice.value===""?(db.settings?.fuelPrice??0):projectFuelPrice.value),
     extraKm:Number(projectExtraKm.value||0),
-    plannedItems:editingProjectItems.map(x=>({...x})),
+    plannedItems:editingProjectItems.map(x=>({...x,id:x.id||uid()})),
     additionalEstimatedCosts:Number(projectEstimatedOtherCosts.value||0),
     estimatedOtherCosts:projectItemsTotal(editingProjectItems)+Number(projectEstimatedOtherCosts.value||0),
     estimatedHours:Number(projectEstimatedHours.value||0),targetHourlyRate:Number(projectTargetHourlyRate.value||0),actualHours:Number(projectActualHours.value||0),
     notes:projectNotes.value.trim()};
   const i=db.projects.findIndex(p=>p.id===obj.id); if(i>=0)db.projects[i]=obj;else db.projects.push(obj);
-  projectDialog.close();saveDB();
+  projectDialog.close();saveDB();showProject(obj.id);
 });
 movementForm.addEventListener("submit",e=>{
   e.preventDefault();
-  const obj={id:movementId.value||uid(),type:movementType.value,amount:Number(movementAmount.value||0),date:movementDate.value,
+  const amount=Number(movementAmount.value),existing=db.movements.find(m=>m.id===movementId.value);
+  if(!Number.isFinite(amount)||amount<=0||!movementConcept.value.trim())return;
+  const project=db.projects.find(p=>p.id===movementProject.value);
+  if(project&&project.paymentTracking!==true&&movementType.value==="ingreso"&&movementIncomeKind.value==="payment"){
+    const draft={amount,concept:movementConcept.value,date:movementDate.value};movementDialog.close();openPayment(project.id,existing?.id||"");
+    paymentAmount.value=draft.amount;paymentConcept.value=draft.concept;paymentDate.value=draft.date;updatePaymentPreview();return;
+  }
+  const obj={...existing,id:movementId.value||uid(),type:movementType.value,amount:Math.round(amount*100)/100,date:movementDate.value,
     category:movementCategory.value,concept:movementConcept.value.trim(),projectId:movementProject.value,
-    projectCost:movementProjectCost.value,costType:movementCostType.value,notes:movementNotes.value.trim()};
+    projectCost:movementType.value==="gasto"?movementProjectCost.value:"no",costType:movementCostType.value,notes:movementNotes.value.trim(),
+    incomeKind:movementType.value==="ingreso"&&project?movementIncomeKind.value:"",
+    investment:movementType.value==="gasto"&&movementInvestment.checked};
+  if(project&&movementDialog.dataset.plannedProjectId===project.id&&movementDialog.dataset.plannedIndex!==undefined){
+    const item=project.plannedItems?.[Number(movementDialog.dataset.plannedIndex)];
+    if(item){item.id=item.id||movementDialog.dataset.plannedItemId;obj.plannedItemId=item.id;}
+  }
+  if(existing&&existing.projectId!==obj.projectId)delete obj.plannedItemId;
   const i=db.movements.findIndex(m=>m.id===obj.id); if(i>=0)db.movements[i]=obj;else db.movements.push(obj);
-  movementDialog.close();saveDB();
+  const returnProject=movementDialog.dataset.returnProject;
+  movementDialog.close();saveDB();if(returnProject)showProject(returnProject);
 });
 function deleteMovement(id){if(confirm("¿Eliminar este movimiento?")){db.movements=db.movements.filter(m=>m.id!==id);saveDB();}}
 
-addProjectPlannedItem.onclick=()=>{editingProjectItems.push({name:"",qty:1,unit:"unidad",unitPrice:0});renderProjectItems();projectMaterialsDetails.open=true;};
+addProjectPlannedItem.onclick=()=>{editingProjectItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderProjectItems();updateBudgetRecommendation();projectMaterialsDetails.open=true;};
+newDirectProject.onclick=openProject;projectStatusFilter.onchange=renderProjects;
+quickBudget.onclick=()=>window.openBudget();quickProjects.onclick=()=>document.querySelector('.nav [data-view="projects"]').click();
 newProject.onclick=openProject;newMovement.onclick=openMovement;quickExpense.onclick=openMovement;newPersonalMovement.onclick=openPersonalMovement;newTransfer.onclick=openTransfer;transferProject.onchange=updateTransferAvailable;if(window.testStorageBtn)testStorageBtn.onclick=runStorageTest;
 weekSelector.onchange=renderWeekly;filterFrom.onchange=renderMovements;filterTo.onchange=renderMovements;filterProject.onchange=renderMovements;personalMonth.onchange=renderPersonal;personalMovementType.onchange=updatePersonalCategoryOptions;
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
   ["dashboard","projects","movements","personal","settings"].forEach(v=>document.getElementById("view-"+v).classList.toggle("hidden",v!==b.dataset.view));
+  window.scrollTo({top:0,behavior:"instant"});
 });
 
 exportJson.onclick=()=>{
@@ -1576,15 +1622,15 @@ importJson.onchange=async e=>{
   e.target.value="";
 };
 exportCsv.onclick=()=>{
-  const rows=[["fecha","tipo","importe","categoria","concepto","proyecto","coste_proyecto","tipo_coste","notas"]];
+  const rows=[["fecha","tipo","importe","categoria","concepto","proyecto","coste_proyecto","tipo_coste","notas","tipo_ingreso","inversion","material_id"]];
   db.movements.forEach(m=>{
     const p=db.projects.find(p=>p.id===m.projectId);
-    rows.push([m.date,m.type,m.amount,m.category,m.concept,p?p.name:"",m.projectCost,m.costType,m.notes||""]);
+    rows.push([m.date,m.type,m.amount,m.category,m.concept,p?p.name:"",m.projectCost,m.costType,m.notes||"",m.incomeKind||"",m.investment?"si":"no",m.plannedItemId||""]);
   });
   const csv=rows.map(r=>r.map(v=>`"${String(v??"").replaceAll('"','""')}"`).join(",")).join("\n");
   downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"moi-finanzas-movimientos.csv");
 };
-wipeData.onclick=()=>{if(confirm("Esto borrará todos los datos guardados en este dispositivo. ¿Continuar?")){db={projects:[],movements:[],personalMovements:[],transfers:[],budgets:[],ownerId:cloudUser?.id||null,settings:{consumption:7.5,fuelPrice:1.65,extraKmCost:0},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),schemaVersion:6};saveDB();}};
+wipeData.onclick=()=>{if(confirm("Esto borrará los datos y sincronizará el borrado con tu cuenta. ¿Continuar?")){db={projects:[],movements:[],personalMovements:[],transfers:[],budgets:[],ownerId:db.ownerId||null,settings:{consumption:7.5,fuelPrice:1.65,extraKmCost:0},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),schemaVersion:6};saveDB();}};
 saveVehicleSettings.onclick=()=>{
   db.settings={
     consumption:Number(settingConsumption.value||0),
@@ -1594,7 +1640,7 @@ saveVehicleSettings.onclick=()=>{
   saveDB();
   alert("Datos del vehículo guardados.");
 };
-[projectDistanceKm,projectTrips,projectRoundTrip,projectConsumption,projectFuelPrice,projectExtraKm,projectEstimatedOtherCosts,projectEstimatedHours,projectTargetHourlyRate,projectRevenue].forEach(el=>{
+[projectDistanceKm,projectTrips,projectRoundTrip,projectConsumption,projectFuelPrice,projectExtraKm,projectEstimatedOtherCosts,projectEstimatedHours,projectTargetHourlyRate,projectAgreedAmount].forEach(el=>{
   el.addEventListener("input",()=>{updateTravelPreview();updateBudgetRecommendation();});
   el.addEventListener("change",()=>{updateTravelPreview();updateBudgetRecommendation();});
 });
@@ -1616,7 +1662,7 @@ installBtn.onclick=async()=>{
 };
 window.addEventListener("appinstalled",()=>installBanner.style.display="none");
 
-initDB();
+const dbReady=initDB();
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("./sw.js").then(reg=>reg.update().catch(()=>{})).catch(()=>{});
 }
@@ -1632,7 +1678,8 @@ if("serviceWorker" in navigator){
   style.textContent=
     ".budget-row{padding:14px 0;border-bottom:1px solid var(--line)}"+
     ".budget-row:last-child{border-bottom:0}"+
-    ".budget-item{display:grid;grid-template-columns:1.5fr .7fr .8fr 1fr auto;gap:8px;align-items:end;margin:8px 0}"+
+    ".budget-item{display:grid;grid-template-columns:1.5fr .7fr .8fr 1fr;gap:8px;align-items:end;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}"+
+    ".budget-item-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}.budget-material{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.budget-material>div:first-child{min-width:0;overflow-wrap:anywhere}.budget-material .right{flex-shrink:0}.budget-row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.budget-linked{margin-top:14px;padding:12px;background:#f0f5ff;border-radius:12px}"+
     ".sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:6px}"+
     ".sync-dot.good{background:#137a3d}.sync-dot.bad{background:#b42318}"+
     "@media(max-width:760px){.budget-item{grid-template-columns:1fr 1fr}.budget-item .wide{grid-column:1/-1}}";
@@ -1647,8 +1694,8 @@ if("serviceWorker" in navigator){
     const trips=Math.max(1,Number(b.trips||1));
     const factor=b.roundTrip==="no"?1:2;
     const totalKm=distance*trips*factor+Number(b.extraKm||0);
-    const consumption=Number(b.consumption||db.settings?.consumption||0);
-    const fuelPrice=Number(b.fuelPrice||db.settings?.fuelPrice||0);
+    const consumption=Number(b.consumption??db.settings?.consumption??0);
+    const fuelPrice=Number(b.fuelPrice??db.settings?.fuelPrice??0);
     const liters=totalKm*consumption/100;
     const fuelCost=liters*fuelPrice;
     const wear=totalKm*Number(db.settings?.extraKmCost||0);
@@ -1667,12 +1714,14 @@ if("serviceWorker" in navigator){
   let editingItems=[];
   function itemRow(item={},index){
     const units=["unidad","día","hora","m","m²","litro","kg","otro"];
+    if(item.unit&&!units.includes(item.unit))units.push(item.unit);
+    const fieldId="budgetItem"+index;
     return '<div class="budget-item" data-index="'+index+'">'+
-      '<div class="wide"><label>Concepto</label><input class="bi-name" value="'+escapeHtml(item.name||"")+'" placeholder="Ej. Ventana"></div>'+
-      '<div><label>Cantidad</label><input class="bi-qty" type="number" min="0" step="0.01" value="'+Number(item.qty||1)+'"></div>'+
-      '<div><label>Unidad</label><select class="bi-unit">'+units.map(u=>'<option '+(u===(item.unit||"unidad")?'selected':'')+'>'+u+'</option>').join("")+'</select></div>'+
-      '<div><label>Precio/u (€)</label><input class="bi-price" type="number" min="0" step="0.01" value="'+Number(item.unitPrice||0)+'"></div>'+
-      '<div><button type="button" class="danger bi-remove">×</button></div>'+
+      '<div class="wide"><label for="'+fieldId+'Name">Material o concepto</label><input id="'+fieldId+'Name" class="bi-name" required value="'+escapeHtml(item.name||"")+'" placeholder="Ej. Pintura blanca"></div>'+
+      '<div><label for="'+fieldId+'Qty">Cantidad</label><input id="'+fieldId+'Qty" class="bi-qty" type="number" min="0" step="0.01" required value="'+Number(item.qty??1)+'"></div>'+
+      '<div><label for="'+fieldId+'Unit">Unidad</label><select id="'+fieldId+'Unit" class="bi-unit">'+units.map(u=>'<option '+(u===(item.unit||"unidad")?'selected':'')+'>'+escapeHtml(u)+'</option>').join("")+'</select></div>'+
+      '<div><label for="'+fieldId+'Price">Precio/unidad (€)</label><input id="'+fieldId+'Price" class="bi-price" type="number" min="0" step="0.01" required value="'+Number(item.unitPrice??0)+'"></div>'+
+      '<div class="budget-item-footer"><strong class="bi-total">Subtotal '+eur(Number(item.qty||0)*Number(item.unitPrice||0))+'</strong><button type="button" class="danger small bi-remove" aria-label="Quitar este material">Quitar</button></div>'+
     '</div>';
   }
   function renderEditingItems(){
@@ -1687,19 +1736,25 @@ if("serviceWorker" in navigator){
     });
   }
   function readBudgetDraft(){
+    const existing=(db.budgets||[]).find(x=>x.id===budgetId.value);
     return {
+      ...existing,
       id:budgetId.value||uid(),name:budgetName.value.trim(),client:budgetClient.value.trim(),status:budgetStatus.value,
       start:budgetStart.value,end:budgetEnd.value,timeUnit:budgetTimeUnit.value,timeQty:Number(budgetTimeQty.value||0),
       hoursPerDay:Number(budgetHoursPerDay.value||8),hourlyRate:Number(budgetHourlyRate.value||0),
       distanceKm:Number(budgetDistanceKm.value||0),trips:Number(budgetTrips.value||1),roundTrip:budgetRoundTrip.value,
       consumption:Number(budgetConsumption.value||0),fuelPrice:Number(budgetFuelPrice.value||0),extraKm:Number(budgetExtraKm.value||0),
       contingencyPct:Number(budgetContingency.value||0),notes:budgetNotes.value.trim(),items:editingItems.map(x=>({...x})),
-      createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()
+      createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()
     };
   }
   function updateBudgetTotals(){
     if(!window.budgetTotals) return;
     const b=readBudgetDraft(),c=budgetCalc(b);
+    budgetItems.querySelectorAll(".budget-item").forEach(row=>{
+      const item=editingItems[Number(row.dataset.index)];
+      row.querySelector(".bi-total").textContent="Subtotal "+eur(Number(item.qty||0)*Number(item.unitPrice||0));
+    });
     budgetTravelPreview.innerHTML='<div class="row3"><div><div class="muted">Km totales</div><strong>'+c.travel.totalKm.toFixed(1)+' km</strong></div><div><div class="muted">Combustible</div><strong>'+c.travel.liters.toFixed(2)+' L</strong></div><div><div class="muted">Desplazamiento</div><strong>'+eur(c.travel.total)+'</strong></div></div>';
     budgetTotals.innerHTML=
       '<div class="muted">Presupuesto con valores añadidos</div><div class="calc-big">'+eur(c.base)+'</div>'+
@@ -1709,30 +1764,47 @@ if("serviceWorker" in navigator){
       '<div class="muted">Reserva para imprevistos: '+eur(c.contingency)+'</div>';
   }
   function openBudget(){
-    budgetForm.reset();budgetId.value="";budgetStart.value=today();budgetTimeUnit.value="horas";budgetTimeQty.value=1;budgetHoursPerDay.value=8;
+    budgetForm.reset();budgetForm.querySelector("h2").textContent="Preparar presupuesto";budgetId.value=uid();budgetStart.value=today();budgetTimeUnit.value="horas";budgetTimeQty.value=1;budgetHoursPerDay.value=8;
     budgetHourlyRate.value=25;budgetTrips.value=1;budgetRoundTrip.value="si";budgetConsumption.value=db.settings?.consumption||7.5;budgetFuelPrice.value=db.settings?.fuelPrice||1.65;budgetContingency.value=10;
-    editingItems=[];renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
+    editingItems=[];budgetTravelDetails.open=false;renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
   }
-  function editBudget(id){
+  function editBudget(id,focusMaterials=false){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;
+    budgetDetailDialog.close();budgetForm.reset();budgetForm.querySelector("h2").textContent="Editar presupuesto";
     budgetId.value=b.id;budgetName.value=b.name;budgetClient.value=b.client||"";budgetStatus.value=b.status||"borrador";budgetStart.value=b.start||today();budgetEnd.value=b.end||"";
     budgetTimeUnit.value=b.timeUnit||"horas";budgetTimeQty.value=b.timeQty||0;budgetHoursPerDay.value=b.hoursPerDay||8;budgetHourlyRate.value=b.hourlyRate||0;
-    budgetDistanceKm.value=b.distanceKm||0;budgetTrips.value=b.trips||1;budgetRoundTrip.value=b.roundTrip||"si";budgetConsumption.value=b.consumption||db.settings?.consumption||7.5;
-    budgetFuelPrice.value=b.fuelPrice||db.settings?.fuelPrice||1.65;budgetExtraKm.value=b.extraKm||0;budgetContingency.value=b.contingencyPct||10;budgetNotes.value=b.notes||"";
-    editingItems=(b.items||[]).map(x=>({...x}));renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
+    budgetDistanceKm.value=b.distanceKm||0;budgetTrips.value=b.trips||1;budgetRoundTrip.value=b.roundTrip||"si";budgetConsumption.value=b.consumption??db.settings?.consumption??7.5;
+    budgetFuelPrice.value=b.fuelPrice??db.settings?.fuelPrice??1.65;budgetExtraKm.value=b.extraKm||0;budgetContingency.value=b.contingencyPct??10;budgetNotes.value=b.notes||"";
+    editingItems=(b.items||[]).map(x=>({...x,id:x.id||uid()}));budgetTravelDetails.open=false;renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
+    if(focusMaterials){budgetMaterialsCard.scrollIntoView({block:"start"});(budgetItems.querySelector(".bi-name")||addBudgetItem).focus({preventScroll:true});}
   }
+  window.editBudget=editBudget;
   function renderBudgets(){
     if(!window.budgetList)return;
     const budgets=(db.budgets||[]).slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
-    budgetList.innerHTML=budgets.length?budgets.map(b=>{const c=budgetCalc(b);return '<div class="budget-row"><div style="display:flex;justify-content:space-between;gap:10px"><div><strong>'+escapeHtml(b.name)+'</strong><div class="muted">'+escapeHtml(b.client||"Sin cliente")+' · '+escapeHtml(b.start||"")+'</div><span class="pill">'+escapeHtml(b.status||"borrador")+'</span><span class="pill">Base '+eur(c.base)+'</span><span class="pill">Recomendado '+eur(c.recommended)+'</span></div><div><button class="secondary small" onclick="showBudget(\''+b.id+'\')">Ver</button></div></div></div>'}).join(""):'<div class="empty">Todavía no hay presupuestos.</div>';
+    budgetList.innerHTML=budgets.length?budgets.map(b=>{
+      const c=budgetCalc(b),id=escapeHtml(b.id);
+      return '<div class="budget-row"><strong>'+escapeHtml(b.name)+'</strong><div class="muted">'+escapeHtml(b.client||"Sin cliente")+' · '+escapeHtml(b.start||"")+'</div>'+ 
+        '<span class="pill">'+escapeHtml(b.status||"borrador")+'</span><span class="pill">'+(b.items||[]).length+' materiales / costes</span><span class="pill">Base '+eur(c.base)+'</span><span class="pill">Con imprevistos '+eur(c.recommended)+'</span>'+ 
+        '<div class="budget-row-actions"><button type="button" class="secondary small" data-budget-action="show" data-budget-id="'+id+'">Ver desglose</button><button type="button" class="secondary small" data-budget-action="edit" data-budget-id="'+id+'">Editar presupuesto</button></div></div>';
+    }).join(""):'<div class="empty">Todavía no hay presupuestos. Crea uno para preparar el trabajo y sus materiales.</div>';
   }
   window.showBudget=function(id){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;const c=budgetCalc(b);
-    budgetDetail.innerHTML='<div class="muted">'+escapeHtml(b.client||"")+'</div><h2>'+escapeHtml(b.name)+'</h2>'+
-      '<div class="kpi-row"><div><div class="muted">Costes directos</div><strong>'+eur(c.direct)+'</strong></div><div><div class="muted">Mano de obra</div><strong>'+eur(c.labor)+'</strong></div><div><div class="muted">Horas previstas</div><strong>'+budgetHours(b).toFixed(1)+' h</strong></div></div>'+
-      '<div class="calc-result"><div class="muted">Presupuesto base</div><div class="calc-big">'+eur(c.base)+'</div><div class="muted">Recomendado con imprevistos</div><div class="calc-big good">'+eur(c.recommended)+'</div></div>'+
-      '<h3 style="margin-top:14px">Costes previstos</h3>'+((b.items||[]).length?(b.items||[]).map(i=>'<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+escapeHtml(i.name)+' · '+Number(i.qty||0)+' '+escapeHtml(i.unit||"")+'</span><strong>'+eur(Number(i.qty||0)*Number(i.unitPrice||0))+'</strong></div>').join(""):'<div class="empty">Sin materiales añadidos.</div>')+
-      '<div class="toolbar" style="margin-top:14px"><button onclick="createProjectFromBudget(\''+b.id+'\',\'recommended\')">Aprobar y crear proyecto · '+eur(c.recommended)+'</button><button class="secondary" onclick="createProjectFromBudget(\''+b.id+'\',\'base\')">Crear con base · '+eur(c.base)+'</button><button class="secondary" onclick="budgetDetailDialog.close();editBudget(\''+b.id+'\')">Editar</button><button class="danger" onclick="deleteBudget(\''+b.id+'\')">Eliminar presupuesto</button></div>';
+    const safeId=escapeHtml(b.id),linkedProject=db.projects.find(p=>p.budgetId===b.id);
+    const zeroPriceItems=(b.items||[]).filter(item=>Number(item.qty||0)>0&&Number(item.unitPrice||0)===0).length;
+    budgetDetail.innerHTML='<div class="muted">'+escapeHtml(b.client||"")+'</div><h2>'+escapeHtml(b.name)+'</h2>'+ 
+      '<div class="muted">'+escapeHtml(b.status||"borrador")+' · Inicio previsto '+escapeHtml(b.start||"Sin fecha")+(b.end?' · Fin '+escapeHtml(b.end):'')+'</div>'+ 
+      '<div class="toolbar" style="margin:14px 0"><button type="button" data-budget-action="materials" data-budget-id="'+safeId+'">Editar materiales y precios</button><button type="button" class="secondary" data-budget-action="edit" data-budget-id="'+safeId+'">Editar datos del presupuesto</button></div>'+ 
+      '<div class="kpi-row"><div><div class="muted">Costes directos</div><strong>'+eur(c.direct)+'</strong></div><div><div class="muted">Mano de obra</div><strong>'+eur(c.labor)+'</strong></div><div><div class="muted">Horas previstas</div><strong>'+budgetHours(b).toFixed(1)+' h</strong></div></div>'+ 
+      '<div class="calc-result"><div class="muted">Presupuesto base</div><div class="calc-big">'+eur(c.base)+'</div><div class="muted">Recomendado con imprevistos</div><div class="calc-big good">'+eur(c.recommended)+'</div></div>'+ 
+      '<h3 style="margin-top:18px">Materiales y costes previstos</h3>'+((b.items||[]).length?(b.items||[]).map(i=>'<div class="budget-material"><div><strong>'+escapeHtml(i.name||"Sin nombre")+'</strong><div class="muted">'+Number(i.qty||0).toLocaleString("es-ES")+' '+escapeHtml(i.unit||"unidad")+' × '+eur(i.unitPrice)+'/unidad</div></div><div class="right"><div class="muted">Subtotal</div><strong>'+eur(Number(i.qty||0)*Number(i.unitPrice||0))+'</strong></div></div>').join(""):'<div class="empty">Sin materiales añadidos. Puedes incorporarlos con “Editar materiales y precios”.</div>')+ 
+      '<div class="budget-material"><strong>Total materiales / costes</strong><strong>'+eur(budgetItemsTotal(b))+'</strong></div>'+ 
+      (zeroPriceItems?'<p class="muted">'+zeroPriceItems+' material(es) tienen precio 0 €. Revísalos antes de aprobar el presupuesto.</p>':'')+ 
+      '<div class="budget-material"><span>Desplazamiento previsto</span><strong>'+eur(c.travel.total)+'</strong></div><div class="budget-material"><span>Reserva de imprevistos ('+Number(b.contingencyPct||0)+'%)</span><strong>'+eur(c.contingency)+'</strong></div>'+ 
+      (b.notes?'<p><strong>Notas:</strong> '+escapeHtml(b.notes)+'</p>':'')+ 
+      (linkedProject?'<div class="budget-linked"><div>Este presupuesto ya tiene un proyecto. Los cambios aquí actualizan el presupuesto; revisa los materiales y el importe acordado dentro del proyecto.</div><button type="button" class="secondary" style="margin-top:10px" data-budget-action="project" data-budget-id="'+safeId+'">Abrir proyecto</button></div>':'<p class="muted">Al aprobar se crea el proyecto con sus materiales previstos. Podrás registrar los abonos recibidos y los materiales usados dentro del proyecto.</p>')+ 
+      '<div class="toolbar" style="margin-top:14px">'+(!linkedProject?'<button type="button" data-budget-action="recommended" data-budget-id="'+safeId+'">Aprobar con imprevistos · '+eur(c.recommended)+'</button><button type="button" class="secondary" data-budget-action="base" data-budget-id="'+safeId+'">Aprobar con base · '+eur(c.base)+'</button>':'')+'<button type="button" class="danger" data-budget-action="delete" data-budget-id="'+safeId+'">Eliminar presupuesto</button></div>';
     budgetDetailDialog.showModal();
   };
   window.deleteBudget=function(id){
@@ -1746,15 +1818,33 @@ if("serviceWorker" in navigator){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;const c=budgetCalc(b);
     if((db.projects||[]).some(p=>p.budgetId===id)){alert("Este presupuesto ya tiene un proyecto creado.");return;}
     const p={id:uid(),budgetId:b.id,name:b.name,client:b.client||"",status:"activo",start:b.start||today(),end:"",
-      revenue:mode==="recommended"?c.recommended:c.base,distanceKm:b.distanceKm||0,trips:b.trips||1,roundTrip:b.roundTrip||"si",
-      consumption:b.consumption||db.settings?.consumption||0,fuelPrice:b.fuelPrice||db.settings?.fuelPrice||0,extraKm:b.extraKm||0,
+      revenue:MoiFinance.amount(mode==="recommended"?c.recommended:c.base),paymentTracking:true,legacyCollected:0,distanceKm:b.distanceKm||0,trips:b.trips||1,roundTrip:b.roundTrip||"si",
+      consumption:b.consumption??db.settings?.consumption??0,fuelPrice:b.fuelPrice??db.settings?.fuelPrice??0,extraKm:b.extraKm||0,
       estimatedOtherCosts:budgetItemsTotal(b),additionalEstimatedCosts:0,estimatedHours:budgetHours(b),targetHourlyRate:b.hourlyRate||0,actualHours:0,actualDays:0,
-      plannedItems:(b.items||[]).map(x=>({...x})),notes:"Creado desde presupuesto "+b.id};
-    db.projects.push(p);b.status="aprobado";b.convertedAt=new Date().toISOString();saveDB();budgetDetailDialog.close();alert("Proyecto creado. Ya puedes registrar gastos reales durante la ejecución.");
+      plannedItems:(b.items||[]).map(x=>({...x,id:x.id||uid()})),notes:b.notes||"Creado desde presupuesto "+b.id};
+    db.projects.push(p);b.status="aprobado";b.convertedAt=new Date().toISOString();b.updatedAt=b.convertedAt;saveDB();budgetDetailDialog.close();showProject(p.id);
   };
 
-  budgetForm.addEventListener("submit",e=>{e.preventDefault();const b=readBudgetDraft();const i=db.budgets.findIndex(x=>x.id===b.id);if(i>=0){b.createdAt=db.budgets[i].createdAt||b.createdAt;db.budgets[i]=b}else db.budgets.push(b);budgetDialog.close();saveDB()});
-  addBudgetItem.onclick=()=>{editingItems.push({name:"",qty:1,unit:"unidad",unitPrice:0});renderEditingItems();updateBudgetTotals()};
+  function handleBudgetAction(e){
+    const button=e.target.closest("[data-budget-action]");if(!button)return;
+    const id=button.dataset.budgetId,action=button.dataset.budgetAction;
+    if(action==="show")window.showBudget(id);
+    else if(action==="edit"||action==="materials")editBudget(id,action==="materials");
+    else if(action==="delete")window.deleteBudget(id);
+    else if(action==="base"||action==="recommended")window.createProjectFromBudget(id,action);
+    else if(action==="project"){const p=db.projects.find(x=>x.budgetId===id);if(p){budgetDetailDialog.close();showProject(p.id);}}
+  }
+  budgetList.addEventListener("click",handleBudgetAction);
+  budgetDetail.addEventListener("click",handleBudgetAction);
+  budgetForm.addEventListener("submit",e=>{
+    e.preventDefault();if(!budgetForm.reportValidity())return;
+    const b=readBudgetDraft();
+    if(!b.name||b.items.some(item=>!String(item.name||"").trim())){alert("Escribe el nombre del presupuesto y de cada material añadido.");return;}
+    const i=db.budgets.findIndex(x=>x.id===b.id);if(i>=0)db.budgets[i]=b;else db.budgets.push(b);
+    budgetDialog.close();saveDB();window.showBudget(b.id);
+  });
+  addBudgetItem.onclick=()=>{editingItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderEditingItems();updateBudgetTotals();budgetItems.querySelector(".budget-item:last-child .bi-name")?.focus()};
+  window.openBudget=openBudget;
   [budgetTimeUnit,budgetTimeQty,budgetHoursPerDay,budgetHourlyRate,budgetDistanceKm,budgetTrips,budgetRoundTrip,budgetConsumption,budgetFuelPrice,budgetExtraKm,budgetContingency].forEach(el=>{el.addEventListener("input",updateBudgetTotals);el.addEventListener("change",updateBudgetTotals)});
 
   const baseRenderAll=renderAll;
@@ -2012,16 +2102,25 @@ if("serviceWorker" in navigator){
     }
 
     setGateStatus("Sesión válida. Cargando tus datos…","good");
+    let restoreError=null;
     try{
       await reconcileCloudOnUnlock();
       setCloudStatus("Datos recuperados y verificados en Supabase","good");
     }catch(e){
       console.warn("Cloud restore failed",e);
-      setCloudStatus("Sesión iniciada. Sincronización pendiente: "+(e?.message||"error"),"bad");
+      restoreError=e;
+      // A failed restore must never reveal a previous account's local state.
+      if(db.ownerId!==cloudUser.id){
+        lockApp();
+        await updateCloudUI();
+        setGateStatus("No se pudieron cargar los datos de esta cuenta. Comprueba la conexión y vuelve a entrar.","bad");
+        setCloudStatus("Pendiente de sincronizar: "+(e?.message||"error"),"bad");
+        return;
+      }
     }
     unlockApp();
     await updateCloudUI();
-    setCloudStatus("Datos recuperados y verificados en Supabase","good");
+    setCloudStatus(restoreError?"Pendiente de sincronizar: "+(restoreError?.message||"error"):"Datos recuperados y verificados en Supabase",restoreError?"bad":"good");
   }
 
   async function initCloud(){
@@ -2108,7 +2207,7 @@ if("serviceWorker" in navigator){
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")keepaliveCloudSave()});
 
   lockApp();
-  initCloud();
+  dbReady.then(initCloud);
 
   // Re-render after extension initialization.
   if(!Array.isArray(db.budgets))db.budgets=[];
@@ -2118,3 +2217,4 @@ if("serviceWorker" in navigator){
 
 </body>
 </html>
+

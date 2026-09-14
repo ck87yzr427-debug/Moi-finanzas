@@ -1,4 +1,4 @@
-const CACHE = "moi-finanzas-v160-work-assistants";
+const CACHE = "moi-finanzas-v170-project-payments";
 const CORE = [
   "./",
   "./index.html",
@@ -8,7 +8,9 @@ const CORE = [
   "./icon-maskable-512.png",
   "./apple-touch-icon.png",
   "./supabase-config.js",
-  "./work-assistants.js"
+  "./work-assistants.js",
+  "./finance-core.js",
+  "./finance-ui.js"
 ];
 
 self.addEventListener("install", event => {
@@ -45,7 +47,7 @@ self.addEventListener("fetch", event => {
   }
 
   const path=new URL(req.url).pathname;
-  if(path.endsWith("/supabase-config.js") || path.endsWith("/work-assistants.js")){
+  if(["supabase-config.js","work-assistants.js","finance-core.js","finance-ui.js"].some(file=>path.endsWith("/"+file))){
     event.respondWith(fetch(req,{cache:"no-store"}).then(resp=>{
       if(resp && resp.status===200){
         const copy=resp.clone();
@@ -66,3 +68,4 @@ self.addEventListener("fetch", event => {
     }))
   );
 });
+

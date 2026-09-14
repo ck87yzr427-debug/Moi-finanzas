@@ -1,6 +1,18 @@
-# Moi Finanzas PWA v2
+# Moi Finanzas 1.7.0
 
-Esta versión ya está preparada como PWA instalable.
+PWA en español para preparar presupuestos, controlar proyectos, cobros y gastos, y separar el dinero de Trabajo y Personal.
+
+[Abrir la app](https://ck87yzr427-debug.github.io/Moi-finanzas/)
+
+## Novedades
+
+- Presupuestos con materiales, cantidades y precios visibles y editables después de guardar.
+- Abonos por proyecto, pendiente de cobro y caja separados del precio acordado.
+- Registro de compras desde los materiales previstos, sin descontarlos dos veces.
+- Herramientas como inversión en Trabajo, con edición e historial.
+- Proyectos por estado y secciones secundarias plegables para móvil.
+
+Lee [cómo utilizar la versión 1.7.0](docs/USAGE_v170.md), la [base del proyecto](docs/PROJECT_CONTEXT.md) y las [pruebas](docs/TESTING.md).
 
 ## Incluye
 - Proyectos y trabajos.
@@ -9,8 +21,9 @@ Esta versión ya está preparada como PWA instalable.
 - Control semanal por categoría.
 - Cálculo de desplazamientos: km, consumo, precio del combustible y desgaste opcional.
 - Beneficio previsto al preparar un presupuesto.
-- Funcionamiento offline mediante Service Worker.
-- Almacenamiento local con IndexedDB.
+- Caché de recursos mediante Service Worker; el inicio requiere autenticación.
+- Inicio de sesión Supabase con sesión fresca por apertura.
+- Persistencia híbrida: Supabase, localStorage, IndexedDB y Cache API.
 - Copia de seguridad JSON y exportación CSV.
 - Iconos para iPhone/iPad y Android.
 - No conecta con bancos.
@@ -28,3 +41,4 @@ debe servirse desde una web HTTPS.
 
 ## Hosting gratuito recomendado
 Puedes publicar la carpeta en GitHub Pages, Netlify o Cloudflare Pages.
+

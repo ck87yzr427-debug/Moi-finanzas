@@ -1,0 +1,33 @@
+# Verificación de Moi Finanzas
+
+## Pruebas automáticas
+
+Node.js 20 o superior:
+
+```sh
+node --test tests/finance-core.test.cjs tests/sw.test.cjs
+```
+
+Para la prueba de navegador instala Playwright en el entorno de desarrollo y usa Chrome/Chromium. `PLAYWRIGHT_MODULE` permite indicar la ruta del paquete y `CHROME_PATH` la del navegador cuando no se detecta. También admite `NODE_PATH` para dependencias preinstaladas.
+
+```sh
+node tests/browser-smoke.cjs
+```
+
+La prueba arranca un servidor temporal en localhost y cierra servidor/navegador al terminar. Intercepta el SDK Supabase con un mock exclusivo de pruebas, bloquea solicitudes externas y utiliza dos cuentas ficticias. Nunca usa credenciales ni datos de producción. Las capturas y el reporte se escriben fuera del directorio de la app, en `../browser-smoke-artifacts`.
+
+## Cobertura de 1.7.0
+
+- Motor: 13 casos sobre céntimos, legado, abonos, extras, sobrepagos, compras, inversión, caja, retiradas y ausencia de mutaciones.
+- Service worker: 10 casos sobre precache v170, actualización de scripts, navegación y fallback offline, preservación de la bóveda de datos y exclusión de POST/mutaciones.
+- Navegador: edición repetida de presupuestos en escritorio y móvil; materiales/cantidades/precios/unidades; aprobación; abonos parciales/finales; compras; herramientas; límite de transferencias; metadatos de proyecto; revisión del cobro inicial; conversión de movimientos existentes sin duplicar; céntimos fraccionarios; cambio de proyecto durante compra; ceros de vehículo.
+- Persistencia: login fresco, bloqueo, recuperación con local vacío, espejo en los tres almacenes, RPC de lectura como array, verificación de escritura, dirty marker con estados locales/remotos recientes y cambio de cuentas, incluido fallo de recuperación.
+
+## Límites
+
+La emulación móvil usa Chromium, no Safari en un iPhone físico. Supabase está simulado en pruebas: la política SQL publicada y las credenciales públicas no se modifican. Las pruebas del service worker usan mocks; no equivalen a instalar la PWA ni a comprobar descargas HTTP de iconos. Completar la comprobación manual de `USAGE_v170.md` en el dispositivo habitual.
+
+## Referencias de interfaz
+
+Se mantienen los controles nativos de [diálogos](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) y [secciones desplegables](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details). Los botones de acción dentro de formularios declaran su tipo para evitar cierres o envíos involuntarios.
+
