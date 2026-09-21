@@ -5,7 +5,7 @@
 Node.js 20 o superior:
 
 ```sh
-node --test tests/finance-core.test.cjs tests/sw.test.cjs
+node --test tests/finance-core.test.cjs tests/sw.test.cjs tests/quote-core.test.cjs
 ```
 
 Para la prueba de navegador instala Playwright en el entorno de desarrollo y usa Chrome/Chromium. `PLAYWRIGHT_MODULE` permite indicar la ruta del paquete y `CHROME_PATH` la del navegador cuando no se detecta. También admite `NODE_PATH` para dependencias preinstaladas.
@@ -23,6 +23,14 @@ La prueba arranca un servidor temporal en localhost y cierra servidor/navegador 
 - Navegador: edición repetida de presupuestos en escritorio y móvil; materiales/cantidades/precios/unidades; aprobación; abonos parciales/finales; compras; herramientas; límite de transferencias; metadatos de proyecto; revisión del cobro inicial; conversión de movimientos existentes sin duplicar; céntimos fraccionarios; cambio de proyecto durante compra; ceros de vehículo.
 - Persistencia: login fresco, bloqueo, recuperación con local vacío, espejo en los tres almacenes, RPC de lectura como array, verificación de escritura, dirty marker con estados locales/remotos recientes y cambio de cuentas, incluido fallo de recuperación.
 
+## Cobertura adicional de 1.8.0
+
+Total: 58 comprobaciones. Motor financiero: 13; presupuesto y PDF: 7; caché: 14; navegador: 24.
+
+Presupuesto aditivo con mano de obra fija o por tiempo, redondeo, PDF A4 y paginación, reintento de descarga, secciones plegadas, materiales compactos, aprobación automática sin duplicados, PDF aprobado inmutable, finalización y eliminación desde la lista. Se mantienen todos los casos de 1.7.0. La caché ahora usa v180 e incluye los archivos de PDF para su uso tras descargarlos.
+
+El navegador genera `presupuesto-ejemplo.pdf` y `presupuesto-aprobado.pdf` con datos ficticios en la carpeta de artefactos. Revisar su texto y renderizar con Poppler al cambiar el generador; se verificaron trabajos, acentos, duración, importes, márgenes y saltos de página.
+
 ## Límites
 
 La emulación móvil usa Chromium, no Safari en un iPhone físico. Supabase está simulado en pruebas: la política SQL publicada y las credenciales públicas no se modifican. Las pruebas del service worker usan mocks; no equivalen a instalar la PWA ni a comprobar descargas HTTP de iconos. Completar la comprobación manual de `USAGE_v170.md` en el dispositivo habitual.
@@ -30,4 +38,3 @@ La emulación móvil usa Chromium, no Safari en un iPhone físico. Supabase est�
 ## Referencias de interfaz
 
 Se mantienen los controles nativos de [diálogos](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) y [secciones desplegables](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details). Los botones de acción dentro de formularios declaran su tipo para evitar cierres o envíos involuntarios.
-

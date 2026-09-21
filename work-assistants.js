@@ -280,6 +280,7 @@
       const row=after[after.length-1];
       if(row)setRow(row,item,false);
     });
+    existingBudgetRows().forEach(row=>{if(row.tagName==="DETAILS")row.open=false;});
     const costCard=window.addBudgetItem.closest(".card");
     if(costCard)costCard.scrollIntoView({behavior:"smooth",block:"center"});
   }
@@ -326,3 +327,4 @@
 
   waitForBudget();
 })();
+

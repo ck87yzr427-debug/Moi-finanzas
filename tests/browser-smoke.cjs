@@ -176,6 +176,7 @@ async function navigate(page, name) {
   const button = page.locator(`[data-view="${name}"]`).first();
   if (await button.count()) await button.click();
   else await page.evaluate(view => showView(view), name);
+  if(name==='projects')for(const id of ['budgetsSection','activeProjectsSection']){const el=page.locator('#'+id);if(!(await el.evaluate(d=>d.open)))await el.locator(':scope > summary').click();}
 }
 async function createBudgetUI(page) {
   await navigate(page, 'projects');
@@ -489,7 +490,9 @@ async function run() {
         await login(f.page);
         assert.equal(await f.page.evaluate(() => totalWorkAvailable()), 30);
         await navigate(f.page, 'projects');
-        await f.page.locator('#budgetList [data-budget-action="show"]').click();
+        assert.equal(await f.page.locator('#budgetList .budget-row').count(),0);
+        await f.page.locator('#projectList').getByRole('button', { name: 'Ver', exact: true }).click();
+        await f.page.locator('#projectDetail [data-project-action="quote"]').click();
         await f.page.locator('#budgetDetail [data-budget-action="delete"]').click();
         await synced(f.page);
         let saved = await currentState(f.page);
@@ -536,6 +539,7 @@ async function run() {
         const count = await rows.count();
         assert.ok(count > 1);
         assert.deepEqual(await f.page.locator('#budgetItems .bi-price').evaluateAll(inputs => inputs.map(input => Number(input.value))), Array(count).fill(0));
+        await rows.first().locator('summary').click();
         await rows.first().locator('.bi-name').fill('Pintura lavable revisada');
         await rows.first().locator('.bi-price').fill('7.50');
         await f.page.locator('#budgetForm button[type="submit"]').click();
@@ -766,8 +770,8 @@ async function run() {
         await f.page.locator('#finishProjectNotes').fill('Finalizado y revisado');
         await f.page.locator('#finishProjectForm').getByRole('button', { name: 'Finalizar y calcular' }).click();
         await synced(f.page);
-        await f.page.locator('#projectStatusFilter').selectOption('todos');
-        await f.page.locator('#projectList').getByRole('button', { name: 'Ver', exact: true }).click();
+        assert.equal(await f.page.locator('#projectList .project').count(),0);
+        await f.page.locator('#finishedProjectList').getByRole('button', { name: 'Ver', exact: true }).click();
         await f.page.locator('#projectDetail [data-project-action="materials"]').click();
         await f.page.locator('#projectClient').fill('Cliente editado después de finalizar');
         await f.page.locator('#projectPlannedItems .pi-qty').first().fill('3');
@@ -830,6 +834,104 @@ async function run() {
         assert.deepEqual(f.errors, []);
       } finally { await f.context.close(); }
     });
+    await test('Collapsed sections, fixed labor plus materials, automatic approval, archived PDF, finish and delete (mobile)', async () => {
+      const f=await fixture(browser,origin,{mobile:true});
+      try{
+        await login(f.page);
+        await f.page.locator('[data-view="projects"]').first().click();
+        for(const id of ['budgetsSection','activeProjectsSection','finishedProjectsSection']){
+          assert.equal(await f.page.locator('#'+id).evaluate(d=>d.open),false);
+          await f.page.locator('#'+id+' > summary').click();
+          assert.equal(await f.page.locator('#'+id).evaluate(d=>d.open),true);
+          await f.page.locator('#'+id+' > summary').click();
+        }
+        await f.page.screenshot({path:path.join(ARTIFACTS,'sections-mobile.png'),fullPage:true});
+        await f.page.locator('#newProject').click();
+        await f.page.locator('#budgetName').fill('Reforma de cocina');
+        await f.page.locator('#budgetClient').fill('Cliente ficticio');
+        const jobs='Instalación de pica\nTrabajo de fontanería\nInstalación de cerámica\nAcabado final\nInstalación de puertas';
+        await f.page.locator('#budgetWorkDescription').fill(jobs);
+        await f.page.locator('#budgetLaborMode').selectOption('fixed');
+        await f.page.locator('#budgetLaborAmount').fill('700');
+        await f.page.locator('#budgetTimeUnit').selectOption('dias');
+        await f.page.locator('#budgetTimeQty').fill('3');
+        await f.page.locator('#budgetContingency').fill('0');
+        assert.equal(await f.page.locator('#budgetHourlyRate').isVisible(),false);
+        await f.page.locator('#addBudgetItem').click();
+        const row=f.page.locator('#budgetItems .budget-item');
+        await row.locator('.bi-name').fill('Pica y conexiones');
+        await row.locator('.bi-qty').fill('2');await row.locator('.bi-price').fill('40');
+        await row.locator('.bi-done').click();
+        assert.equal(await row.locator('.bi-price').isVisible(),false);
+        assert.equal(await row.locator('.bi-title').textContent(),'Pica y conexiones');
+        const total=f.page.locator('#budgetTotals');
+        assert.match(await total.innerText(),/700,00/);assert.match(await total.innerText(),/780,00/);
+        await f.page.locator('#budgetForm button[type="submit"]').click();await synced(f.page);
+        const saved=(await currentState(f.page)).budgets[0];assert.equal(saved.workDescription,jobs);
+        const downloadPromise=f.page.waitForEvent('download');
+        await f.page.locator('#budgetDetail [data-budget-action="pdf"]').click();
+        const download=await downloadPromise;
+        const pdfPath=path.join(ARTIFACTS,'presupuesto-ejemplo.pdf');await download.saveAs(pdfPath);
+        const {PDFDocument}=require('../vendor/pdf-lib-1.17.1.min.js');
+        assert.equal((await PDFDocument.load(fs.readFileSync(pdfPath))).getPageCount(),1);
+        assert.match(download.suggestedFilename(),/Reforma de cocina\.pdf$/);
+        await f.page.locator('#budgetDetail [data-budget-action="edit"]').click();
+        assert.equal(await row.locator('.bi-price').isVisible(),false);
+        await f.page.locator('#budgetStatus').selectOption('aprobado');
+        await f.page.locator('#budgetForm button[type="submit"]').click();await synced(f.page);
+        let p=(await currentState(f.page)).projects[0];
+        assert.equal(p.revenue,780);assert.equal(p.estimatedOtherCosts,80);assert.equal(p.estimatedHours,24);
+        await f.page.locator('#projectDetail [data-project-action="materials"]').click();
+        assert.equal(await f.page.locator('#projectFixedLabor').inputValue(),'700');
+        assert.equal(await f.page.locator('#projectTargetHourlyRate').isVisible(),false);
+        assert.match(await f.page.locator('#budgetRecommendation').innerText(),/780,00/);
+        await f.page.locator('#projectPlannedItems .pi-price').fill('45');
+        assert.match(await f.page.locator('#budgetRecommendation').innerText(),/790,00/);
+        await f.page.locator('#projectForm').getByRole('button',{name:'Guardar',exact:true}).click();await synced(f.page);
+        p=(await currentState(f.page)).projects[0];assert.equal(p.laborAmount,700);assert.equal(p.revenue,780);
+        assert.equal(await f.page.locator('#budgetList .budget-row').count(),0);
+        assert.equal(await f.page.locator('#projectList .project').count(),1);
+        await f.page.locator('#projectDetail [data-project-action="quote"]').click();
+        await f.page.locator('#budgetDetail [data-budget-action="edit"]').click();
+        await f.page.locator('#budgetLaborAmount').fill('950');
+        await f.page.locator('#budgetForm button[type="submit"]').click();await synced(f.page);
+        await f.page.locator('#budgetDetail [data-budget-action="project"]').click();
+        assert.equal((await currentState(f.page)).projects.length,1);
+        await f.page.evaluate(()=>{const original=MoiBudgetPdf.download;MoiBudgetPdf={...MoiBudgetPdf,download:(b,s,o)=>{window.__exportQuote={b,s,o};return original(b,s,o);}};});
+        const approvedDownload=f.page.waitForEvent('download');
+        await f.page.locator('#projectDetail [data-project-action="pdf"]').click();
+        await (await approvedDownload).saveAs(path.join(ARTIFACTS,'presupuesto-aprobado.pdf'));
+        assert.equal(await f.page.evaluate(()=>__exportQuote.b.laborAmount),700);
+        await f.page.locator('#projectDetail').getByRole('button',{name:'Finalizar proyecto',exact:true}).click();
+        await f.page.locator('#finishProjectHours').fill('24');
+        await f.page.locator('#finishProjectForm').getByRole('button',{name:'Finalizar y calcular'}).click();await synced(f.page);
+        assert.equal(await f.page.locator('#projectList .project').count(),0);
+        assert.equal(await f.page.locator('#finishedProjectList .project').count(),1);
+        await f.page.screenshot({path:path.join(ARTIFACTS,'finished-mobile.png'),fullPage:true});
+        await f.page.locator('#finishedProjectList').getByRole('button',{name:'Eliminar',exact:true}).click();await synced(f.page);
+        assert.equal((await currentState(f.page)).projects.length,0);
+        // Deleting a project keeps its recoverable original quote accessible.
+        if(!(await f.page.locator('#budgetsSection').evaluate(d=>d.open)))await f.page.locator('#budgetsSection > summary').click();
+        await f.page.locator('#budgetList [data-budget-action="delete"]').click();await synced(f.page);
+        assert.equal((await currentState(f.page)).budgets.length,0);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+    await test('PDF library failure can be retried without modifying the budget',async()=>{
+      const b=sampleBudget('pdf-retry','Prueba de descarga');
+      const f=await fixture(browser,origin,{remote:{[OWNER_A]:state(OWNER_A,{budgets:[b]})}});
+      try{
+        await login(f.page);await navigate(f.page,'projects');
+        await f.page.locator('#budgetList [data-budget-action="show"]').click();
+        let loads=0;
+        await f.page.route('**/vendor/pdf-lib-1.17.1.min.js',route=>++loads===1?route.abort():route.continue());
+        const button=f.page.locator('#budgetDetail [data-budget-action="pdf"]');
+        const alert=f.page.waitForEvent('dialog');await button.click();assert.match((await alert).message(),/No se pudo generar/);
+        await f.page.waitForFunction(()=>!document.querySelector('#budgetDetail [data-budget-action="pdf"]').disabled);
+        const retry=f.page.waitForEvent('download');await button.click();await retry;
+        assert.equal(loads,2);assert.deepEqual((await currentState(f.page)).budgets[0],b);assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
     await test('Existing budget retains zero quantity, custom units, item IDs and approval metadata when edited', async () => {
       const budget = {
         ...sampleBudget('legacy-budget', 'Materiales heredados'),
@@ -869,9 +971,12 @@ async function run() {
         await editBudgetUI(f.page);
         assert.equal(await f.page.locator('#budgetItems .budget-item').count(), 2);
         const first = f.page.locator('#budgetItems .budget-item').first();
+        assert.equal(await first.locator('.bi-name').isVisible(),false);
+        await first.locator('summary').click();
         await first.locator('.bi-name').fill('Pintura lavable');
         await first.locator('.bi-qty').fill('3');
         await first.locator('.bi-price').fill('15.75');
+        await f.page.locator('#budgetItems .budget-item').last().locator('summary').click();
         await f.page.locator('#budgetItems .budget-item').last().locator('.bi-remove').click();
         await f.page.locator('#addBudgetItem').click();
         const second = f.page.locator('#budgetItems .budget-item').last();
@@ -915,4 +1020,3 @@ async function run() {
 }
 
 run().catch(error => { console.error(error.stack || error); process.exitCode = 1; });
-

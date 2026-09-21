@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
-  <meta name="app-version" content="1.7.0-project-payments">
+  <meta name="app-version" content="1.8.0-budget-pdf">
   <title>Moi Finanzas</title>
-  <meta name="moi-build" content="1.7.0">
+  <meta name="moi-build" content="1.8.0">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -190,18 +190,20 @@
         </div>
         <button id="newProject">+ Presupuesto</button>
       </div>
-      <div class="section card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div><h2>Presupuestos</h2><div class="muted">Prepara costes, mano de obra e imprevistos antes de aceptar un trabajo.</div></div>
-    </div>
-    <div id="budgetList"></div>
-  </div>
-  <div class="section card">
-    <div class="section-heading"><h2>Proyectos</h2><button type="button" class="secondary small" id="newDirectProject">+ Sin presupuesto</button></div>
-    <label for="projectStatusFilter">Mostrar</label>
-    <select id="projectStatusFilter"><option value="activo">En curso</option><option value="finalizado">Finalizados</option><option value="todos">Todos</option></select>
-    <div id="projectList"></div>
-  </div>
+      <details class="section card" id="budgetsSection">
+        <summary>Presupuestos <span class="muted" id="budgetCount"></span></summary>
+        <p class="muted">Pendientes de aprobación. Al aprobar pasan a Proyectos en curso.</p>
+        <div id="budgetList"></div>
+      </details>
+      <details class="section card" id="activeProjectsSection">
+        <summary>Proyectos en curso <span class="muted" id="activeProjectCount"></span></summary>
+        <button type="button" class="secondary small" id="newDirectProject">+ Sin presupuesto</button>
+        <div id="projectList"></div>
+      </details>
+      <details class="section card" id="finishedProjectsSection">
+        <summary>Proyectos finalizados <span class="muted" id="finishedProjectCount"></span></summary>
+        <div id="finishedProjectList"></div>
+      </details>
 
       <details class="section card">
         <summary>Rentabilidad profesional</summary>
@@ -296,7 +298,7 @@
 
       <div class="card section">
         <h2>Datos y copia de seguridad</h2>
-        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.7.0 · Abonos, materiales e inversión</div>
+        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.8.0 · Presupuestos y PDF</div>
         <p class="muted">Los datos se guardan en este dispositivo. No se conecta con ningún banco.</p>
         <div class="toolbar">
           <button id="exportJson">Exportar copia</button>
@@ -405,6 +407,7 @@
       </div>
     </div>
 
+    <div id="projectFixedLaborWrap" hidden><label for="projectFixedLabor">Mano de obra prevista total (€)</label><input id="projectFixedLabor" type="number" min="0" step="0.01" value="0"><p class="muted">Importe fijo definido en el presupuesto. Los materiales se suman a esta previsión; el precio acordado solo cambia si lo editas.</p></div>
     <details class="compact-section" id="projectTravelDetails">
       <summary>Desplazamiento previsto</summary>
       <div style="padding-bottom:14px">
@@ -624,7 +627,13 @@
       <div><label>Fin previsto</label><input id="budgetEnd" type="date"></div>
     </div>
 
-    <h3 style="margin-top:18px">Mano de obra prevista</h3>
+    <label for="budgetWorkDescription">Trabajos a realizar (uno por línea)</label>
+    <textarea id="budgetWorkDescription" rows="5" placeholder="Instalación de pica&#10;Trabajo de fontanería&#10;Instalación de cerámica&#10;Acabado final&#10;Instalación de puertas"></textarea>
+    <h3 style="margin-top:18px">Mano de obra: tu trabajo</h3>
+    <p class="muted">Indica lo que quieres cobrar por tu trabajo. Los materiales se suman aparte al precio del cliente.</p>
+    <label for="budgetLaborMode">Cómo fijar la mano de obra</label>
+    <select id="budgetLaborMode"><option value="time">Horas previstas × precio por hora</option><option value="fixed">Importe total de mano de obra</option></select>
+    <div id="budgetLaborFixedWrap" hidden><label for="budgetLaborAmount">Mano de obra total (€)</label><input id="budgetLaborAmount" type="number" min="0" step="0.01" value="0"></div>
     <div class="row3">
       <div>
         <label>Planificar por</label>
@@ -637,8 +646,8 @@
       <div><label>Horas por día</label><input id="budgetHoursPerDay" type="number" min="1" step="0.5" value="8"></div>
     </div>
 
-    <label>Objetivo €/hora</label>
-    <input id="budgetHourlyRate" type="number" min="0" step="0.5" value="25">
+    <div id="budgetHourlyWrap"><label for="budgetHourlyRate">Precio de tu trabajo por hora (€)</label>
+    <input id="budgetHourlyRate" type="number" min="0" step="0.5" value="25"></div>
 
     <details class="compact-section" id="budgetTravelDetails">
       <summary>Desplazamientos previstos <span class="muted">opcional</span></summary>
@@ -768,6 +777,8 @@
   </form>
 </dialog>
 <script src="./finance-core.js"></script>
+<script src="./quote-core.js"></script>
+<script src="./budget-pdf.js"></script>
 <script src="./finance-ui.js"></script>
 <script>
 const CATEGORIES = [
@@ -1039,7 +1050,7 @@ function projectedHourlyProfit(p){
 }
 function recommendedProjectPrice(p){
   const t=travelEstimateForProject(p);
-  return t.total + Number(p.estimatedOtherCosts||0) + Number(p.estimatedHours||0)*Number(p.targetHourlyRate||0);
+  return t.total + Number(p.estimatedOtherCosts||0) + (p.laborMode==="fixed"?Number(p.laborAmount||0):Number(p.estimatedHours||0)*Number(p.targetHourlyRate||0));
 }
 
 function travelEstimateForProject(p){
@@ -1079,6 +1090,7 @@ function updateTravelPreview(){
 
 function updateBudgetRecommendation(){
   const p={
+    laborMode:db.projects.find(x=>x.id===projectId.value)?.laborMode||"time",laborAmount:Number(projectFixedLabor.value||0),
     revenue:Number(projectAgreedAmount.value||0),
     distanceKm:Number(projectDistanceKm.value||0),
     trips:Number(projectTrips.value||1),
@@ -1099,7 +1111,7 @@ function updateBudgetRecommendation(){
     <div class="calc-big">${eur(recommended)}</div>
     <div class="muted" style="margin-top:6px">
       Costes previstos ${eur(t.total+Number(p.estimatedOtherCosts||0))} ·
-      ${p.estimatedHours||0} h × ${eur(p.targetHourlyRate||0)}/h
+      ${p.laborMode==="fixed"?"Mano de obra "+eur(p.laborAmount):`${p.estimatedHours||0} h × ${eur(p.targetHourlyRate||0)}/h`}
     </div>
     ${Number(p.revenue||0)>0?`<div style="margin-top:8px"><strong>Con el precio actual:</strong> beneficio previsto ${eur(projected)}${hourly!==null?` · ${eur(hourly)}/h`:""}</div>`:""}
   `;
@@ -1179,13 +1191,18 @@ function projectRow(p){
     <div class="right">
       <div class="${pr>=0?'good':'bad'}" style="font-weight:800">${eur(pr)}</div>
       <div class="muted">Margen con costes reales · ${margin.toFixed(1)}%${hourly!==null?` · ${eur(hourly)}/h`:""}</div>
-      <button class="secondary small" onclick="showProject('${p.id}')" style="margin-top:6px">Ver</button>
+      <button type="button" class="secondary small" onclick="showProject('${p.id}')" style="margin-top:6px">Ver</button>
+      <button type="button" class="danger small" onclick="deleteProject('${p.id}')">Eliminar</button>
     </div>
   </div>`;
 }
 
 function renderProjects(){
-  const visibleProjects=db.projects.filter(p=>projectStatusFilter.value==="todos"||p.status===projectStatusFilter.value);
+  const visibleProjects=db.projects.filter(p=>p.status!=="finalizado");
+  const finished=db.projects.filter(p=>p.status==="finalizado");
+  finishedProjectCount.textContent=String(finished.length);
+  activeProjectCount.textContent=String(visibleProjects.length);
+  finishedProjectList.innerHTML=finished.length?finished.slice().sort((a,b)=>String(b.end||b.start||"").localeCompare(String(a.end||a.start||""))).map(projectRow).join(""):'<div class="empty">Los proyectos aparecerán aquí al finalizarlos.</div>';
   projectList.innerHTML = visibleProjects.length ? visibleProjects.slice().sort((a,b)=>String(b.start||"").localeCompare(String(a.start||""))).map(projectRow).join("") : `<div class="empty">No hay proyectos en esta vista.</div>`;
 
   const withHours=db.projects.filter(p=>Number(p.actualHours||0)>0);
@@ -1513,6 +1530,7 @@ function editProject(id){
   projectForm.querySelector("h2").textContent="Editar proyecto";
   projectEstimatedHours.value=p.estimatedHours||"";
   projectTargetHourlyRate.value=p.targetHourlyRate||"";
+  projectFixedLabor.value=p.laborAmount??0;projectFixedLaborWrap.hidden=p.laborMode!=="fixed";projectTargetHourlyRate.parentElement.hidden=p.laborMode==="fixed";
   projectActualHours.value=p.actualHours||"";
   projectDistanceKm.value=p.distanceKm||"";
   projectTrips.value=p.trips||1;
@@ -1536,6 +1554,7 @@ function editProject(id){
 
 function openProject(){
   projectForm.reset();projectId.value="";projectStart.value=today();projectStatus.value="activo";
+  projectFixedLaborWrap.hidden=true;projectTargetHourlyRate.parentElement.hidden=false;
   projectForm.querySelector("h2").textContent="Nuevo proyecto";
   projectLegacyCollected.value=0;projectLegacyDetails.hidden=true;projectLegacyDetails.open=false;
   projectTrips.value=1;projectRoundTrip.value="si";
@@ -1562,7 +1581,7 @@ projectForm.addEventListener("submit",e=>{
   e.preventDefault();
   const existing=db.projects.find(p=>p.id===projectId.value);
   const obj={...existing,id:projectId.value||uid(),name:projectName.value.trim(),client:projectClient.value.trim(),
-    paymentTracking:true,legacyCollected:Number(projectLegacyCollected.value||0),
+    paymentTracking:true,legacyCollected:Number(projectLegacyCollected.value||0),laborAmount:Number(projectFixedLabor.value||0),
     status:projectStatus.value,start:projectStart.value,end:projectEnd.value,revenue:Number(projectAgreedAmount.value||0),
     distanceKm:Number(projectDistanceKm.value||0),trips:Number(projectTrips.value||1),roundTrip:projectRoundTrip.value,
     consumption:Number(projectConsumption.value===""?(db.settings?.consumption??0):projectConsumption.value),fuelPrice:Number(projectFuelPrice.value===""?(db.settings?.fuelPrice??0):projectFuelPrice.value),
@@ -1601,7 +1620,7 @@ movementForm.addEventListener("submit",e=>{
 function deleteMovement(id){if(confirm("¿Eliminar este movimiento?")){db.movements=db.movements.filter(m=>m.id!==id);saveDB();}}
 
 addProjectPlannedItem.onclick=()=>{editingProjectItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderProjectItems();updateBudgetRecommendation();projectMaterialsDetails.open=true;};
-newDirectProject.onclick=openProject;projectStatusFilter.onchange=renderProjects;
+newDirectProject.onclick=openProject;
 quickBudget.onclick=()=>window.openBudget();quickProjects.onclick=()=>document.querySelector('.nav [data-view="projects"]').click();
 newProject.onclick=openProject;newMovement.onclick=openMovement;quickExpense.onclick=openMovement;newPersonalMovement.onclick=openPersonalMovement;newTransfer.onclick=openTransfer;transferProject.onchange=updateTransferAvailable;if(window.testStorageBtn)testStorageBtn.onclick=runStorageTest;
 weekSelector.onchange=renderWeekly;filterFrom.onchange=renderMovements;filterTo.onchange=renderMovements;filterProject.onchange=renderMovements;personalMonth.onchange=renderPersonal;personalMovementType.onchange=updatePersonalCategoryOptions;
@@ -1640,7 +1659,7 @@ saveVehicleSettings.onclick=()=>{
   saveDB();
   alert("Datos del vehículo guardados.");
 };
-[projectDistanceKm,projectTrips,projectRoundTrip,projectConsumption,projectFuelPrice,projectExtraKm,projectEstimatedOtherCosts,projectEstimatedHours,projectTargetHourlyRate,projectAgreedAmount].forEach(el=>{
+[projectDistanceKm,projectTrips,projectRoundTrip,projectConsumption,projectFuelPrice,projectExtraKm,projectEstimatedOtherCosts,projectEstimatedHours,projectTargetHourlyRate,projectAgreedAmount,projectFixedLabor].forEach(el=>{
   el.addEventListener("input",()=>{updateTravelPreview();updateBudgetRecommendation();});
   el.addEventListener("change",()=>{updateTravelPreview();updateBudgetRecommendation();});
 });
@@ -1678,60 +1697,41 @@ if("serviceWorker" in navigator){
   style.textContent=
     ".budget-row{padding:14px 0;border-bottom:1px solid var(--line)}"+
     ".budget-row:last-child{border-bottom:0}"+
-    ".budget-item{display:grid;grid-template-columns:1.5fr .7fr .8fr 1fr;gap:8px;align-items:end;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}"+
+    ".budget-item{margin:8px 0;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 10px}.budget-item>summary{display:flex;justify-content:space-between;gap:10px;align-items:center}.budget-item-fields{display:grid;grid-template-columns:1.5fr .7fr .8fr 1fr;gap:8px;padding-bottom:12px}.budget-item .bi-title{overflow-wrap:anywhere;min-width:0}.budget-item-footer{grid-column:1/-1}"+
     ".budget-item-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}.budget-material{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.budget-material>div:first-child{min-width:0;overflow-wrap:anywhere}.budget-material .right{flex-shrink:0}.budget-row-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.budget-linked{margin-top:14px;padding:12px;background:#f0f5ff;border-radius:12px}"+
     ".sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:6px}"+
     ".sync-dot.good{background:#137a3d}.sync-dot.bad{background:#b42318}"+
-    "@media(max-width:760px){.budget-item{grid-template-columns:1fr 1fr}.budget-item .wide{grid-column:1/-1}}";
+    "@media(max-width:760px){.budget-item-fields{grid-template-columns:1fr 1fr}.budget-item .wide{grid-column:1/-1}}";
   document.head.appendChild(style);
 
-  function budgetHours(b){
-    const qty=Number(b.timeQty||0);
-    return b.timeUnit==="dias"?qty*Number(b.hoursPerDay||8):qty;
-  }
-  function budgetTravel(b){
-    const distance=Number(b.distanceKm||0);
-    const trips=Math.max(1,Number(b.trips||1));
-    const factor=b.roundTrip==="no"?1:2;
-    const totalKm=distance*trips*factor+Number(b.extraKm||0);
-    const consumption=Number(b.consumption??db.settings?.consumption??0);
-    const fuelPrice=Number(b.fuelPrice??db.settings?.fuelPrice??0);
-    const liters=totalKm*consumption/100;
-    const fuelCost=liters*fuelPrice;
-    const wear=totalKm*Number(db.settings?.extraKmCost||0);
-    return {totalKm,liters,fuelCost,wear,total:fuelCost+wear};
-  }
-  function budgetItemsTotal(b){return (b.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.unitPrice||0),0)}
-  function budgetCalc(b){
-    const travel=budgetTravel(b);
-    const direct=budgetItemsTotal(b)+travel.total;
-    const labor=budgetHours(b)*Number(b.hourlyRate||0);
-    const base=direct+labor;
-    const contingency=direct*Number(b.contingencyPct||0)/100;
-    return {travel,direct,labor,base,contingency,recommended:base+contingency};
-  }
+  function budgetHours(b){return MoiQuote.hours(b);}
+  function budgetTravel(b){return MoiQuote.travel(b,db.settings);}
+  function budgetItemsTotal(b){return MoiQuote.materials(b);}
+  function budgetCalc(b){return MoiQuote.calculate(b,db.settings);}
+  function updateLaborMode(){budgetLaborFixedWrap.hidden=budgetLaborMode.value!=="fixed";budgetHourlyWrap.hidden=budgetLaborMode.value==="fixed";updateBudgetTotals();}
 
   let editingItems=[];
   function itemRow(item={},index){
     const units=["unidad","día","hora","m","m²","litro","kg","otro"];
     if(item.unit&&!units.includes(item.unit))units.push(item.unit);
     const fieldId="budgetItem"+index;
-    return '<div class="budget-item" data-index="'+index+'">'+
+    return '<details class="budget-item" data-index="'+index+'"><summary><span class="bi-title">'+escapeHtml(item.name||"Nuevo material")+'</span><span class="muted">Editar</span></summary><div class="budget-item-fields">'+
       '<div class="wide"><label for="'+fieldId+'Name">Material o concepto</label><input id="'+fieldId+'Name" class="bi-name" required value="'+escapeHtml(item.name||"")+'" placeholder="Ej. Pintura blanca"></div>'+
       '<div><label for="'+fieldId+'Qty">Cantidad</label><input id="'+fieldId+'Qty" class="bi-qty" type="number" min="0" step="0.01" required value="'+Number(item.qty??1)+'"></div>'+
       '<div><label for="'+fieldId+'Unit">Unidad</label><select id="'+fieldId+'Unit" class="bi-unit">'+units.map(u=>'<option '+(u===(item.unit||"unidad")?'selected':'')+'>'+escapeHtml(u)+'</option>').join("")+'</select></div>'+
       '<div><label for="'+fieldId+'Price">Precio/unidad (€)</label><input id="'+fieldId+'Price" class="bi-price" type="number" min="0" step="0.01" required value="'+Number(item.unitPrice??0)+'"></div>'+
-      '<div class="budget-item-footer"><strong class="bi-total">Subtotal '+eur(Number(item.qty||0)*Number(item.unitPrice||0))+'</strong><button type="button" class="danger small bi-remove" aria-label="Quitar este material">Quitar</button></div>'+
-    '</div>';
+      '<div class="budget-item-footer"><strong class="bi-total">Subtotal '+eur(Number(item.qty||0)*Number(item.unitPrice||0))+'</strong><button type="button" class="secondary small bi-done">Listo</button><button type="button" class="danger small bi-remove" aria-label="Quitar este material">Quitar</button></div>'+
+    '</div></details>';
   }
   function renderEditingItems(){
     budgetItems.innerHTML=editingItems.length?editingItems.map(itemRow).join(""):'<div class="empty">Añade materiales o costes previstos.</div>';
     budgetItems.querySelectorAll(".budget-item").forEach(row=>{
       const idx=Number(row.dataset.index);
-      row.querySelector(".bi-name").oninput=e=>{editingItems[idx].name=e.target.value;updateBudgetTotals()};
+      row.querySelector(".bi-name").oninput=e=>{editingItems[idx].name=e.target.value;row.querySelector(".bi-title").textContent=e.target.value||"Nuevo material";updateBudgetTotals()};
       row.querySelector(".bi-qty").oninput=e=>{editingItems[idx].qty=Number(e.target.value||0);updateBudgetTotals()};
       row.querySelector(".bi-unit").onchange=e=>{editingItems[idx].unit=e.target.value;updateBudgetTotals()};
       row.querySelector(".bi-price").oninput=e=>{editingItems[idx].unitPrice=Number(e.target.value||0);updateBudgetTotals()};
+      row.querySelector(".bi-done").onclick=()=>{const invalid=[...row.querySelectorAll("input")].find(input=>!input.checkValidity());if(invalid){invalid.reportValidity();return;}row.open=false;};
       row.querySelector(".bi-remove").onclick=()=>{editingItems.splice(idx,1);renderEditingItems();updateBudgetTotals()};
     });
   }
@@ -1739,6 +1739,7 @@ if("serviceWorker" in navigator){
     const existing=(db.budgets||[]).find(x=>x.id===budgetId.value);
     return {
       ...existing,
+      workDescription:budgetWorkDescription.value.trim(),laborMode:budgetLaborMode.value,laborAmount:Number(budgetLaborAmount.value||0),
       id:budgetId.value||uid(),name:budgetName.value.trim(),client:budgetClient.value.trim(),status:budgetStatus.value,
       start:budgetStart.value,end:budgetEnd.value,timeUnit:budgetTimeUnit.value,timeQty:Number(budgetTimeQty.value||0),
       hoursPerDay:Number(budgetHoursPerDay.value||8),hourlyRate:Number(budgetHourlyRate.value||0),
@@ -1757,36 +1758,40 @@ if("serviceWorker" in navigator){
     });
     budgetTravelPreview.innerHTML='<div class="row3"><div><div class="muted">Km totales</div><strong>'+c.travel.totalKm.toFixed(1)+' km</strong></div><div><div class="muted">Combustible</div><strong>'+c.travel.liters.toFixed(2)+' L</strong></div><div><div class="muted">Desplazamiento</div><strong>'+eur(c.travel.total)+'</strong></div></div>';
     budgetTotals.innerHTML=
-      '<div class="muted">Presupuesto con valores añadidos</div><div class="calc-big">'+eur(c.base)+'</div>'+
-      '<div class="muted">Materiales/costes '+eur(budgetItemsTotal(b))+' · Desplazamiento '+eur(c.travel.total)+' · Mano de obra '+eur(c.labor)+'</div>'+
-      '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">'+
-      '<div class="muted">Recomendación con '+Number(b.contingencyPct||0)+'% de imprevistos sobre costes directos</div><div class="calc-big good">'+eur(c.recommended)+'</div>'+
-      '<div class="muted">Reserva para imprevistos: '+eur(c.contingency)+'</div>';
+      '<div class="finance-line"><span>Mano de obra · tu trabajo</span><strong>'+eur(c.labor)+'</strong></div>'+
+      '<div class="finance-line"><span>+ Materiales / costes previstos</span><strong>'+eur(c.materials)+'</strong></div>'+
+      '<div class="finance-line"><span>+ Desplazamiento</span><strong>'+eur(c.travel.total)+'</strong></div>'+
+      '<div class="finance-line"><span>+ Imprevistos</span><strong>'+eur(c.contingency)+'</strong></div>'+
+      '<div class="muted section">TOTAL DEL PRESUPUESTO PARA EL CLIENTE</div><div class="calc-big">'+eur(c.recommended)+'</div>'+
+      '<p class="muted">La mano de obra no se reduce al añadir materiales. El adelanto para comprarlos se registra como abono del proyecto cuando lo recibas.</p>';
   }
   function openBudget(){
     budgetForm.reset();budgetForm.querySelector("h2").textContent="Preparar presupuesto";budgetId.value=uid();budgetStart.value=today();budgetTimeUnit.value="horas";budgetTimeQty.value=1;budgetHoursPerDay.value=8;
     budgetHourlyRate.value=25;budgetTrips.value=1;budgetRoundTrip.value="si";budgetConsumption.value=db.settings?.consumption||7.5;budgetFuelPrice.value=db.settings?.fuelPrice||1.65;budgetContingency.value=10;
+    budgetWorkDescription.value="";budgetLaborMode.value="time";budgetLaborAmount.value=0;updateLaborMode();
     editingItems=[];budgetTravelDetails.open=false;renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
   }
   function editBudget(id,focusMaterials=false){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;
     budgetDetailDialog.close();budgetForm.reset();budgetForm.querySelector("h2").textContent="Editar presupuesto";
+    budgetWorkDescription.value=b.workDescription||"";budgetLaborMode.value=b.laborMode||"time";budgetLaborAmount.value=b.laborAmount??0;budgetLaborFixedWrap.hidden=budgetLaborMode.value!=="fixed";budgetHourlyWrap.hidden=budgetLaborMode.value==="fixed";
     budgetId.value=b.id;budgetName.value=b.name;budgetClient.value=b.client||"";budgetStatus.value=b.status||"borrador";budgetStart.value=b.start||today();budgetEnd.value=b.end||"";
     budgetTimeUnit.value=b.timeUnit||"horas";budgetTimeQty.value=b.timeQty||0;budgetHoursPerDay.value=b.hoursPerDay||8;budgetHourlyRate.value=b.hourlyRate||0;
     budgetDistanceKm.value=b.distanceKm||0;budgetTrips.value=b.trips||1;budgetRoundTrip.value=b.roundTrip||"si";budgetConsumption.value=b.consumption??db.settings?.consumption??7.5;
     budgetFuelPrice.value=b.fuelPrice??db.settings?.fuelPrice??1.65;budgetExtraKm.value=b.extraKm||0;budgetContingency.value=b.contingencyPct??10;budgetNotes.value=b.notes||"";
     editingItems=(b.items||[]).map(x=>({...x,id:x.id||uid()}));budgetTravelDetails.open=false;renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
-    if(focusMaterials){budgetMaterialsCard.scrollIntoView({block:"start"});(budgetItems.querySelector(".bi-name")||addBudgetItem).focus({preventScroll:true});}
+    if(focusMaterials){budgetMaterialsCard.scrollIntoView({block:"start"});(budgetItems.querySelector("summary")||addBudgetItem).focus({preventScroll:true});}
   }
   window.editBudget=editBudget;
   function renderBudgets(){
     if(!window.budgetList)return;
-    const budgets=(db.budgets||[]).slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
+    const budgets=(db.budgets||[]).filter(b=>!db.projects.some(p=>p.budgetId===b.id)).slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
+    budgetCount.textContent=String(budgets.length);
     budgetList.innerHTML=budgets.length?budgets.map(b=>{
       const c=budgetCalc(b),id=escapeHtml(b.id);
       return '<div class="budget-row"><strong>'+escapeHtml(b.name)+'</strong><div class="muted">'+escapeHtml(b.client||"Sin cliente")+' · '+escapeHtml(b.start||"")+'</div>'+ 
         '<span class="pill">'+escapeHtml(b.status||"borrador")+'</span><span class="pill">'+(b.items||[]).length+' materiales / costes</span><span class="pill">Base '+eur(c.base)+'</span><span class="pill">Con imprevistos '+eur(c.recommended)+'</span>'+ 
-        '<div class="budget-row-actions"><button type="button" class="secondary small" data-budget-action="show" data-budget-id="'+id+'">Ver desglose</button><button type="button" class="secondary small" data-budget-action="edit" data-budget-id="'+id+'">Editar presupuesto</button></div></div>';
+        '<div class="budget-row-actions"><button type="button" class="secondary small" data-budget-action="show" data-budget-id="'+id+'">Ver desglose</button><button type="button" class="secondary small" data-budget-action="edit" data-budget-id="'+id+'">Editar presupuesto</button><button type="button" class="danger small" data-budget-action="delete" data-budget-id="'+id+'">Eliminar</button></div></div>';
     }).join(""):'<div class="empty">Todavía no hay presupuestos. Crea uno para preparar el trabajo y sus materiales.</div>';
   }
   window.showBudget=function(id){
@@ -1795,10 +1800,10 @@ if("serviceWorker" in navigator){
     const zeroPriceItems=(b.items||[]).filter(item=>Number(item.qty||0)>0&&Number(item.unitPrice||0)===0).length;
     budgetDetail.innerHTML='<div class="muted">'+escapeHtml(b.client||"")+'</div><h2>'+escapeHtml(b.name)+'</h2>'+ 
       '<div class="muted">'+escapeHtml(b.status||"borrador")+' · Inicio previsto '+escapeHtml(b.start||"Sin fecha")+(b.end?' · Fin '+escapeHtml(b.end):'')+'</div>'+ 
-      '<div class="toolbar" style="margin:14px 0"><button type="button" data-budget-action="materials" data-budget-id="'+safeId+'">Editar materiales y precios</button><button type="button" class="secondary" data-budget-action="edit" data-budget-id="'+safeId+'">Editar datos del presupuesto</button></div>'+ 
+      '<div class="toolbar" style="margin:14px 0"><button type="button" data-budget-action="pdf" data-budget-id="'+safeId+'">Descargar PDF</button><button type="button" data-budget-action="materials" data-budget-id="'+safeId+'">Editar materiales y precios</button><button type="button" class="secondary" data-budget-action="edit" data-budget-id="'+safeId+'">Editar datos del presupuesto</button></div>'+ 
       '<div class="kpi-row"><div><div class="muted">Costes directos</div><strong>'+eur(c.direct)+'</strong></div><div><div class="muted">Mano de obra</div><strong>'+eur(c.labor)+'</strong></div><div><div class="muted">Horas previstas</div><strong>'+budgetHours(b).toFixed(1)+' h</strong></div></div>'+ 
       '<div class="calc-result"><div class="muted">Presupuesto base</div><div class="calc-big">'+eur(c.base)+'</div><div class="muted">Recomendado con imprevistos</div><div class="calc-big good">'+eur(c.recommended)+'</div></div>'+ 
-      '<h3 style="margin-top:18px">Materiales y costes previstos</h3>'+((b.items||[]).length?(b.items||[]).map(i=>'<div class="budget-material"><div><strong>'+escapeHtml(i.name||"Sin nombre")+'</strong><div class="muted">'+Number(i.qty||0).toLocaleString("es-ES")+' '+escapeHtml(i.unit||"unidad")+' × '+eur(i.unitPrice)+'/unidad</div></div><div class="right"><div class="muted">Subtotal</div><strong>'+eur(Number(i.qty||0)*Number(i.unitPrice||0))+'</strong></div></div>').join(""):'<div class="empty">Sin materiales añadidos. Puedes incorporarlos con “Editar materiales y precios”.</div>')+ 
+      (b.workDescription?'<h3 class="section">Trabajos a realizar</h3><div style="white-space:pre-wrap">'+escapeHtml(b.workDescription)+'</div>':'')+'<h3 style="margin-top:18px">Materiales y costes previstos</h3>'+((b.items||[]).length?(b.items||[]).map(i=>'<div class="budget-material"><strong>'+escapeHtml(i.name||"Sin nombre")+'</strong></div>').join(""):'<div class="empty">Sin materiales añadidos. Puedes incorporarlos con “Editar materiales y precios”.</div>')+ 
       '<div class="budget-material"><strong>Total materiales / costes</strong><strong>'+eur(budgetItemsTotal(b))+'</strong></div>'+ 
       (zeroPriceItems?'<p class="muted">'+zeroPriceItems+' material(es) tienen precio 0 €. Revísalos antes de aprobar el presupuesto.</p>':'')+ 
       '<div class="budget-material"><span>Desplazamiento previsto</span><strong>'+eur(c.travel.total)+'</strong></div><div class="budget-material"><span>Reserva de imprevistos ('+Number(b.contingencyPct||0)+'%)</span><strong>'+eur(c.contingency)+'</strong></div>'+ 
@@ -1810,6 +1815,7 @@ if("serviceWorker" in navigator){
   window.deleteBudget=function(id){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;
     if(!confirm('¿Eliminar el presupuesto “'+b.name+'”? Esta acción no elimina ningún proyecto ya creado desde él.'))return;
+    db.projects.filter(p=>p.budgetId===id&&!p.budgetSnapshot).forEach(p=>{p.budgetSnapshot=JSON.parse(JSON.stringify(b));p.budgetSettings={...db.settings};});
     db.budgets=db.budgets.filter(x=>x.id!==id);
     budgetDetailDialog.close();
     saveDB();
@@ -1817,12 +1823,12 @@ if("serviceWorker" in navigator){
   window.createProjectFromBudget=function(id,mode){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;const c=budgetCalc(b);
     if((db.projects||[]).some(p=>p.budgetId===id)){alert("Este presupuesto ya tiene un proyecto creado.");return;}
-    const p={id:uid(),budgetId:b.id,name:b.name,client:b.client||"",status:"activo",start:b.start||today(),end:"",
+    const p={id:uid(),budgetId:b.id,budgetSnapshot:JSON.parse(JSON.stringify(b)),budgetSettings:{...db.settings},agreedBudgetMode:mode,laborMode:b.laborMode||"time",laborAmount:c.labor,workDescription:b.workDescription||"",name:b.name,client:b.client||"",status:"activo",start:b.start||today(),end:"",
       revenue:MoiFinance.amount(mode==="recommended"?c.recommended:c.base),paymentTracking:true,legacyCollected:0,distanceKm:b.distanceKm||0,trips:b.trips||1,roundTrip:b.roundTrip||"si",
       consumption:b.consumption??db.settings?.consumption??0,fuelPrice:b.fuelPrice??db.settings?.fuelPrice??0,extraKm:b.extraKm||0,
       estimatedOtherCosts:budgetItemsTotal(b),additionalEstimatedCosts:0,estimatedHours:budgetHours(b),targetHourlyRate:b.hourlyRate||0,actualHours:0,actualDays:0,
       plannedItems:(b.items||[]).map(x=>({...x,id:x.id||uid()})),notes:b.notes||"Creado desde presupuesto "+b.id};
-    db.projects.push(p);b.status="aprobado";b.convertedAt=new Date().toISOString();b.updatedAt=b.convertedAt;saveDB();budgetDetailDialog.close();showProject(p.id);
+    db.projects.push(p);b.status="aprobado";b.convertedAt=new Date().toISOString();b.updatedAt=b.convertedAt;saveDB();budgetDetailDialog.close();activeProjectsSection.open=true;showProject(p.id);
   };
 
   function handleBudgetAction(e){
@@ -1830,6 +1836,7 @@ if("serviceWorker" in navigator){
     const id=button.dataset.budgetId,action=button.dataset.budgetAction;
     if(action==="show")window.showBudget(id);
     else if(action==="edit"||action==="materials")editBudget(id,action==="materials");
+    else if(action==="pdf")downloadBudgetPdf(id,button);
     else if(action==="delete")window.deleteBudget(id);
     else if(action==="base"||action==="recommended")window.createProjectFromBudget(id,action);
     else if(action==="project"){const p=db.projects.find(x=>x.budgetId===id);if(p){budgetDetailDialog.close();showProject(p.id);}}
@@ -1841,9 +1848,19 @@ if("serviceWorker" in navigator){
     const b=readBudgetDraft();
     if(!b.name||b.items.some(item=>!String(item.name||"").trim())){alert("Escribe el nombre del presupuesto y de cada material añadido.");return;}
     const i=db.budgets.findIndex(x=>x.id===b.id);if(i>=0)db.budgets[i]=b;else db.budgets.push(b);
-    budgetDialog.close();saveDB();window.showBudget(b.id);
+    budgetDialog.close();
+    if(b.status==="aprobado"&&!db.projects.some(p=>p.budgetId===b.id)){window.createProjectFromBudget(b.id,"recommended");return;}
+    saveDB();budgetsSection.open=true;window.showBudget(b.id);
   });
-  addBudgetItem.onclick=()=>{editingItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderEditingItems();updateBudgetTotals();budgetItems.querySelector(".budget-item:last-child .bi-name")?.focus()};
+  addBudgetItem.onclick=()=>{editingItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderEditingItems();updateBudgetTotals();const row=budgetItems.querySelector(".budget-item:last-child");row.open=true;row.querySelector(".bi-name").focus()};
+  budgetForm.addEventListener("invalid",e=>{const row=e.target.closest("details");if(row)row.open=true;},true);
+  budgetLaborMode.onchange=updateLaborMode;
+  budgetLaborAmount.oninput=updateBudgetTotals;
+  window.downloadBudgetPdf=async function(id,button){
+    const b=db.budgets.find(x=>x.id===id);if(!b)return;
+    if(button){button.disabled=true;button.textContent="Generando PDF…";}
+    try{await MoiBudgetPdf.download(b,db.settings);}catch(error){alert("No se pudo generar el PDF: "+error.message);}finally{if(button){button.disabled=false;button.textContent="Descargar PDF";}}
+  };
   window.openBudget=openBudget;
   [budgetTimeUnit,budgetTimeQty,budgetHoursPerDay,budgetHourlyRate,budgetDistanceKm,budgetTrips,budgetRoundTrip,budgetConsumption,budgetFuelPrice,budgetExtraKm,budgetContingency].forEach(el=>{el.addEventListener("input",updateBudgetTotals);el.addEventListener("change",updateBudgetTotals)});
 
@@ -1856,7 +1873,7 @@ if("serviceWorker" in navigator){
   window.openFinishProject=function(id){const p=db.projects.find(x=>x.id===id);if(!p)return;finishProjectForm.reset();finishProjectId.value=id;finishProjectDate.value=today();finishProjectHours.value=p.actualHours||"";finishProjectDays.value=p.actualDays||"";updateFinishSummary();finishProjectDialog.showModal()};
   function updateFinishSummary(){const p=db.projects.find(x=>x.id===finishProjectId.value);if(!p)return;const hours=Number(finishProjectHours.value||0);const pr=profit(p);finishProjectSummary.innerHTML='<div class="muted">Beneficio real actual</div><div class="calc-big">'+eur(pr)+'</div><div class="muted">Beneficio por hora con '+hours+' h reales</div><div class="calc-big '+(pr>=0?'good':'bad')+'">'+(hours>0?eur(pr/hours)+"/h":"—")+'</div>'}
   [finishProjectHours,finishProjectDays].forEach(x=>x.addEventListener("input",updateFinishSummary));
-  finishProjectForm.addEventListener("submit",e=>{e.preventDefault();const p=db.projects.find(x=>x.id===finishProjectId.value);if(!p)return;p.status="finalizado";p.end=finishProjectDate.value;p.actualHours=Number(finishProjectHours.value||0);p.actualDays=Number(finishProjectDays.value||0);p.finalNotes=finishProjectNotes.value.trim();saveDB();finishProjectDialog.close();alert("Proyecto finalizado. Moi Finanzas ya ha recalculado el beneficio por hora real.")});
+  finishProjectForm.addEventListener("submit",e=>{e.preventDefault();const p=db.projects.find(x=>x.id===finishProjectId.value);if(!p)return;p.status="finalizado";p.end=finishProjectDate.value;p.actualHours=Number(finishProjectHours.value||0);p.actualDays=Number(finishProjectDays.value||0);p.finalNotes=finishProjectNotes.value.trim();saveDB();finishProjectDialog.close();finishedProjectsSection.open=true;finishedProjectsSection.scrollIntoView({block:"start"});alert("Proyecto finalizado. Lo encontrarás en Proyectos finalizados.")});
 
   // ---- Login gate + cloud-first persistence (no MFA) ----
   let cloudClient=null,cloudUser=null,cloudSession=null;
@@ -2217,4 +2234,3 @@ if("serviceWorker" in navigator){
 
 </body>
 </html>
-

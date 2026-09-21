@@ -1,4 +1,4 @@
-const CACHE = "moi-finanzas-v170-project-payments";
+const CACHE = "moi-finanzas-v180-budget-pdf";
 const CORE = [
   "./",
   "./index.html",
@@ -10,7 +10,10 @@ const CORE = [
   "./supabase-config.js",
   "./work-assistants.js",
   "./finance-core.js",
-  "./finance-ui.js"
+  "./finance-ui.js",
+  "./quote-core.js",
+  "./budget-pdf.js",
+  "./vendor/pdf-lib-1.17.1.min.js"
 ];
 
 self.addEventListener("install", event => {
@@ -47,7 +50,7 @@ self.addEventListener("fetch", event => {
   }
 
   const path=new URL(req.url).pathname;
-  if(["supabase-config.js","work-assistants.js","finance-core.js","finance-ui.js"].some(file=>path.endsWith("/"+file))){
+  if(["supabase-config.js","work-assistants.js","finance-core.js","finance-ui.js","quote-core.js","budget-pdf.js"].some(file=>path.endsWith("/"+file))){
     event.respondWith(fetch(req,{cache:"no-store"}).then(resp=>{
       if(resp && resp.status===200){
         const copy=resp.clone();
@@ -68,4 +71,3 @@ self.addEventListener("fetch", event => {
     }))
   );
 });
-

@@ -10,19 +10,22 @@ function projectFinanceMarkup(p){
   const movements=db.movements.filter(m=>m.projectId===p.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const payments=movements.filter(m=>m.type==="ingreso");
   const purchases=movements.filter(m=>m.type==="gasto");
+  const quote=db.budgets.find(b=>b.id===p.budgetId)||p.budgetSnapshot;
   function history(rows){return rows.length?rows.map(m=>`<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${m.investment?"Inversión":m.incomeKind==="payment"?"Abono":escapeHtml(m.category||m.type)}</div></div><div><strong>${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-edit-movement="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-delete-movement="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`).join(""):'<p class="muted">Todavía no hay movimientos registrados.</p>';}
   return `<div class="section-heading"><div><div class="muted">${escapeHtml(p.client||"Sin cliente")} · ${escapeHtml(p.status)}</div><h2>${escapeHtml(p.name)}</h2></div><button type="button" class="secondary small" data-project-action="close">Cerrar</button></div>
     <div class="finance-metrics">${financeMetric(projectExtraIncome(p.id)>0?"Acordado + extras":"Acordado",agreed)}${financeMetric("Cobrado",collected)}${financeMetric("Pendiente",remaining)}</div>
     ${over>0?`<p class="finance-help">Hay ${eur(over)} cobrados por encima del importe acordado. Revisa los abonos o el precio del proyecto.</p>`:""}
     ${p.paymentTracking!==true?'<div class="calc-result"><strong>Revisa los cobros anteriores</strong><p class="muted">El importe de la versión anterior se conserva como cobrado hasta que lo revises. Puedes corregirlo en «Editar proyecto» → «Cobros anteriores».</p></div>':""}
     <div class="toolbar section"><button type="button" data-project-action="payment">+ Registrar abono</button><button type="button" class="secondary" data-project-action="expense">+ Gasto / material</button><button type="button" class="secondary" data-project-action="edit">Editar proyecto</button></div>
+    ${quote?`<div class="toolbar"><button type="button" class="secondary" data-project-action="pdf">${p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto"}</button>${db.budgets.some(b=>b.id===p.budgetId)?'<button type="button" class="secondary" data-project-action="quote">Consultar / editar presupuesto</button>':""}</div>`:""}
+    ${p.workDescription?`<details class="compact-section"><summary>Trabajos a realizar</summary><p style="white-space:pre-wrap">${escapeHtml(p.workDescription)}</p></details>`:""}
     <div class="finance-metrics">${financeMetric("Costes reales",costs)}${financeMetric("Beneficio",profit(p))}${financeMetric("Caja del proyecto",projectCashAvailable(p))}</div>
     <p class="muted finance-help">Beneficio: acordado menos costes, incluido lo pendiente de cobro. Caja: cobrado menos salidas y retiradas.</p>
     <details class="compact-section" open><summary>Materiales y compras previstas (${(p.plannedItems||[]).length})</summary>
-      <p class="muted finance-help">El material previsto reduce el beneficio estimado. Al comprarlo, registra su coste real una sola vez; no se suman previsión y compra.</p>
+      <p class="muted finance-help">Los materiales se incluyen en el precio del presupuesto, además de tu mano de obra. Al comprarlos, registra lo pagado: se descontará de la caja disponible del proyecto.</p>
       ${(p.plannedItems||[]).map((item,index)=>{
         const spent=db.movements.filter(m=>item.id&&m.plannedItemId===item.id&&m.projectId===p.id&&m.type==="gasto").reduce((s,m)=>s+Number(m.amount||0),0);
-        return `<div class="finance-line"><div><strong>${escapeHtml(item.name||"Material")}</strong><div class="muted">${Number(item.qty||0)} ${escapeHtml(item.unit||"unidad")} × ${eur(item.unitPrice)} · Previsto ${eur(Number(item.qty||0)*Number(item.unitPrice||0))}</div><div class="muted">Compras registradas: ${eur(spent)}</div></div><button type="button" class="secondary small" data-buy-item="${index}">${spent>0?"+ Otra compra":"Registrar compra"}</button></div>`;
+        return `<div class="finance-line"><strong>${escapeHtml(item.name||"Material")}</strong><button type="button" class="secondary small" data-buy-item="${index}">${spent>0?"+ Otra compra":"Registrar compra"}</button></div>`;
       }).join("")||'<p class="muted">Puedes añadir materiales previstos al editar el proyecto o registrar una compra directamente.</p>'}
       <button type="button" class="secondary small section" data-project-action="materials">Editar materiales y precios</button><p></p>
     </details>
@@ -45,7 +48,7 @@ function projectFinanceMarkup(p){
     </details>`;
 }
 function bindProjectFinance(p){
-  projectDetail.querySelectorAll("[data-project-action]").forEach(button=>button.onclick=()=>{
+  projectDetail.querySelectorAll("[data-project-action]").forEach(button=>button.onclick=async()=>{
     const action=button.dataset.projectAction;
     if(action==="close")projectDetailDialog.close();
     if(action==="payment")openPayment(p.id);
@@ -53,6 +56,14 @@ function bindProjectFinance(p){
     if(action==="edit"||action==="materials"){editProject(p.id);if(action==="materials")projectMaterialsDetails.open=true;}
     if(action==="transfer"){projectDetailDialog.close();openTransferForProject(p.id);}
     if(action==="delete")deleteProject(p.id);
+    if(action==="quote"){projectDetailDialog.close();showBudget(p.budgetId);}
+    if(action==="pdf"){
+      const quote=p.budgetSnapshot||db.budgets.find(b=>b.id===p.budgetId);if(!quote)return;
+      button.disabled=true;button.textContent="Generando PDF…";
+      try{await MoiBudgetPdf.download(quote,p.budgetSettings||db.settings,{mode:p.agreedBudgetMode||"recommended"});}
+      catch(error){alert("No se pudo generar el PDF: "+error.message);}
+      finally{button.disabled=false;button.textContent=p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto";}
+    }
   });
   projectDetail.querySelectorAll("[data-buy-item]").forEach(button=>button.onclick=()=>{
     const index=Number(button.dataset.buyItem),item=p.plannedItems[index];
@@ -148,4 +159,3 @@ movementType.addEventListener("change",updateMovementContext);
 movementProject.addEventListener("change",updateMovementContext);
 movementIncomeKind.addEventListener("change",updateMovementContext);
 movementInvestment.addEventListener("change",()=>{if(movementInvestment.checked){movementCostType.value="herramienta";movementCategory.value="Herramientas";movementProjectCost.value="no";}updateMovementContext();});
-

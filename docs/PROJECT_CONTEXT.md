@@ -37,11 +37,19 @@ Preservar exportación/importación JSON, CSV y diagnóstico. Actualizar la cach
 - Herramientas: gastos `investment:true`, `costType:herramienta`. Por defecto de uso general y `projectCost:no`; pueden imputarse explícitamente a un proyecto. Es seguimiento de compras e inversión, sin amortizaciones ni cálculos fiscales.
 - No hay arrays nuevos de estado ni cambios SQL/RPC. Los campos son aditivos y se exportan con el JSON; el CSV incluye tipo de ingreso, inversión e ID de material.
 
+## Ampliación 1.8.0
+
+- `quote-core.js` centraliza el presupuesto aditivo: mano de obra + materiales + desplazamiento; imprevistos sobre costes directos. Los importes se redondean a céntimos.
+- Presupuesto: `workDescription`, `laborMode` (`time` por defecto, o `fixed`) y `laborAmount`. Proyectos de importe fijo conservan estos campos para la recomendación al editar. No cambia el acordado automáticamente.
+- Al aprobar se guarda `budgetSnapshot`, `budgetSettings` y `agreedBudgetMode`; el PDF aprobado usa esa copia. El presupuesto asociado sigue editable desde el proyecto y se excluye de la lista de pendientes mientras exista el proyecto. No migrar ni ocultar presupuestos antiguos huérfanos de forma destructiva.
+- Tres secciones plegables para presupuestos, proyectos en curso y finalizados. Las filas de material del presupuesto se despliegan solo para editar.
+- `budget-pdf.js` genera PDF A4 localmente con `vendor/pdf-lib-1.17.1.min.js` (licencia MIT adjunta). Carga diferida, paginación y reintento tras fallo de carga. No envía documentos a servicios externos. Precache incluye generador y biblioteca.
+- Guía actual: `USAGE_v180.md`. Se conservan los flujos de abonos, compras e inversión de 1.7.0 y las reglas de sincronización.
+
 ## Ideas posteriores
 
 Ampliar asistentes a fontanería, albañilería, reformas, sanitarios o climatización sobre el motor común, cuando se solicite. Mantener revisión manual de materiales y precios. Las recomendaciones eléctricas siguen siendo orientativas y deben verificarse según REBT/ITC aplicable, instalación, fabricante y profesional competente.
 
 ## Verificación
 
-Ver `TESTING.md` y `USAGE_v170.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.
-
+Ver `TESTING.md` y `USAGE_v180.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.
