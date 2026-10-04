@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
-  <meta name="app-version" content="1.8.0-budget-pdf">
+  <meta name="app-version" content="1.8.1-labor-revisions">
   <title>Moi Finanzas</title>
-  <meta name="moi-build" content="1.8.0">
+  <meta name="moi-build" content="1.8.1">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -298,7 +298,7 @@
 
       <div class="card section">
         <h2>Datos y copia de seguridad</h2>
-        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.8.0 · Presupuestos y PDF</div>
+        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.8.1 · Ajustes de mano de obra</div>
         <p class="muted">Los datos se guardan en este dispositivo. No se conecta con ningún banco.</p>
         <div class="toolbar">
           <button id="exportJson">Exportar copia</button>
@@ -776,10 +776,27 @@
     <div class="toolbar modal-actions"><button type="button" class="secondary" id="cancelPayment">Cancelar</button><button type="submit">Guardar abono</button></div>
   </form>
 </dialog>
+<dialog id="laborRevisionDialog">
+  <form id="laborRevisionForm" class="modal">
+    <h2>Ajustar mano de obra</h2><p id="laborRevisionProject" class="muted"></p>
+    <p>Cambia lo acordado por tu trabajo. Los materiales y los abonos registrados se conservan.</p>
+    <label for="laborPrevious">Mano de obra incluida hasta ahora (€)</label><input id="laborPrevious" type="number" min="0" step="0.01" required>
+    <p class="muted" id="laborRevisionLegacy">Este proyecto no tiene una copia original guardada. Comprueba la mano de obra anterior antes de aplicar el cambio.</p>
+    <label for="laborRevisionMode">Qué quieres hacer</label><select id="laborRevisionMode"><option value="total">Fijar un nuevo total de mano de obra</option><option value="extra">Sumar un trabajo extra a la mano de obra</option></select>
+    <label for="laborRevisionValue" id="laborRevisionValueLabel">Nuevo total de mano de obra (€)</label><input id="laborRevisionValue" type="number" min="0" step="0.01" required>
+    <p class="muted">Si toda la mano de obra pasa a costar 500 €, elige «nuevo total» y escribe 500. Si cobras 500 € adicionales, elige «sumar un trabajo extra».</p>
+    <label for="laborRevisionReason">Trabajo adicional o motivo del cambio</label><textarea id="laborRevisionReason" rows="3" required placeholder="Ej. Reparación de desagüe imprevista al sustituir la bañera"></textarea>
+    <div id="laborRevisionPreview" class="calc-result" aria-live="polite"></div>
+    <p class="muted">Aplica el cambio cuando hayas acordado el nuevo precio con el cliente. Esto no registra un cobro; los pagos se añaden como abonos.</p>
+    <div class="toolbar modal-actions"><button id="laborRevisionCancel" type="button" class="secondary">Cancelar</button><button type="submit">Aplicar ajuste acordado</button></div>
+  </form>
+</dialog>
 <script src="./finance-core.js"></script>
 <script src="./quote-core.js"></script>
+<script src="./revision-core.js"></script>
 <script src="./budget-pdf.js"></script>
 <script src="./finance-ui.js"></script>
+<script src="./revision-ui.js"></script>
 <script>
 const CATEGORIES = [
   "Materiales","Herramientas","Gasolina","Yego/Taxi","Comida","Café/Agua",
@@ -1808,7 +1825,7 @@ if("serviceWorker" in navigator){
       (zeroPriceItems?'<p class="muted">'+zeroPriceItems+' material(es) tienen precio 0 €. Revísalos antes de aprobar el presupuesto.</p>':'')+ 
       '<div class="budget-material"><span>Desplazamiento previsto</span><strong>'+eur(c.travel.total)+'</strong></div><div class="budget-material"><span>Reserva de imprevistos ('+Number(b.contingencyPct||0)+'%)</span><strong>'+eur(c.contingency)+'</strong></div>'+ 
       (b.notes?'<p><strong>Notas:</strong> '+escapeHtml(b.notes)+'</p>':'')+ 
-      (linkedProject?'<div class="budget-linked"><div>Este presupuesto ya tiene un proyecto. Los cambios aquí actualizan el presupuesto; revisa los materiales y el importe acordado dentro del proyecto.</div><button type="button" class="secondary" style="margin-top:10px" data-budget-action="project" data-budget-id="'+safeId+'">Abrir proyecto</button></div>':'<p class="muted">Al aprobar se crea el proyecto con sus materiales previstos. Podrás registrar los abonos recibidos y los materiales usados dentro del proyecto.</p>')+ 
+      (linkedProject?'<div class="budget-linked"><button type="button" data-budget-action="labor" data-budget-id="'+safeId+'">Ajustar mano de obra del proyecto</button><div>Este es el presupuesto de origen. Para cambiar la mano de obra acordada y el pendiente de cobro, utiliza Ajustar mano de obra. Los cambios del borrador no sustituyen el acuerdo del proyecto.</div><button type="button" class="secondary" style="margin-top:10px" data-budget-action="project" data-budget-id="'+safeId+'">Abrir proyecto</button></div>':'<p class="muted">Al aprobar se crea el proyecto con sus materiales previstos. Podrás registrar los abonos recibidos y los materiales usados dentro del proyecto.</p>')+ 
       '<div class="toolbar" style="margin-top:14px">'+(!linkedProject?'<button type="button" data-budget-action="recommended" data-budget-id="'+safeId+'">Aprobar con imprevistos · '+eur(c.recommended)+'</button><button type="button" class="secondary" data-budget-action="base" data-budget-id="'+safeId+'">Aprobar con base · '+eur(c.base)+'</button>':'')+'<button type="button" class="danger" data-budget-action="delete" data-budget-id="'+safeId+'">Eliminar presupuesto</button></div>';
     budgetDetailDialog.showModal();
   };
@@ -1837,6 +1854,7 @@ if("serviceWorker" in navigator){
     if(action==="show")window.showBudget(id);
     else if(action==="edit"||action==="materials")editBudget(id,action==="materials");
     else if(action==="pdf")downloadBudgetPdf(id,button);
+    else if(action==="labor"){const p=db.projects.find(x=>x.budgetId===id);if(p)openLaborRevision(p.id);}
     else if(action==="delete")window.deleteBudget(id);
     else if(action==="base"||action==="recommended")window.createProjectFromBudget(id,action);
     else if(action==="project"){const p=db.projects.find(x=>x.budgetId===id);if(p){budgetDetailDialog.close();showProject(p.id);}}

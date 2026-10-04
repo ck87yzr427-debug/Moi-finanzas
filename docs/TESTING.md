@@ -5,7 +5,7 @@
 Node.js 20 o superior:
 
 ```sh
-node --test tests/finance-core.test.cjs tests/sw.test.cjs tests/quote-core.test.cjs
+node --test tests/finance-core.test.cjs tests/sw.test.cjs tests/quote-core.test.cjs tests/revision-core.test.cjs
 ```
 
 Para la prueba de navegador instala Playwright en el entorno de desarrollo y usa Chrome/Chromium. `PLAYWRIGHT_MODULE` permite indicar la ruta del paquete y `CHROME_PATH` la del navegador cuando no se detecta. También admite `NODE_PATH` para dependencias preinstaladas.
@@ -30,6 +30,10 @@ Total: 58 comprobaciones. Motor financiero: 13; presupuesto y PDF: 7; caché: 14
 Presupuesto aditivo con mano de obra fija o por tiempo, redondeo, PDF A4 y paginación, reintento de descarga, secciones plegadas, materiales compactos, aprobación automática sin duplicados, PDF aprobado inmutable, finalización y eliminación desde la lista. Se mantienen todos los casos de 1.7.0. La caché ahora usa v180 e incluye los archivos de PDF para su uso tras descargarlos.
 
 El navegador genera `presupuesto-ejemplo.pdf` y `presupuesto-aprobado.pdf` con datos ficticios en la carpeta de artefactos. Revisar su texto y renderizar con Poppler al cambiar el generador; se verificaron trabajos, acentos, duración, importes, márgenes y saltos de página.
+
+## Cobertura adicional de 1.8.1
+
+70 comprobaciones: 44 de módulos y 26 de navegador. Se añaden seis casos del motor de revisiones, caché online/offline de los dos módulos nuevos y recorridos de revisión en escritorio y móvil: nuevo total de 500 €, extra posterior, cancelación, recarga y conservación de materiales, recibos y PDF original. Los PDF descargados en las pruebas tienen encabezado sin marca, mano de obra revisada y el total acordado correcto.
 
 ## Límites
 

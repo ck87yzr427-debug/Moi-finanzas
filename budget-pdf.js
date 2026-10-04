@@ -27,7 +27,6 @@
     const safe=value=>Array.from(String(value??'').normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f]/g,'').replace(/[\u2010-\u2015]/g,'-')).map(ch=>{try{normal.encodeText(ch);return ch;}catch{return '?';}}).join('');
     function newPage(){
       page=pdf.addPage([width,height]);y=height-100;
-      page.drawText('MOI FINANZAS',{x:margin,y:height-46,size:11,font:bold,color:accent});
       page.drawText('PRESUPUESTO',{x:margin,y:height-72,size:21,font:bold,color:ink});
       page.drawLine({start:{x:margin,y:height-83},end:{x:width-margin,y:height-83},thickness:1,color:line});
     }
@@ -63,7 +62,7 @@
       page.drawText(value,{x:width-margin-bold.widthOfTextAtSize(value,size),y:top-12,size,font:bold,color:ink});
       y-=space;page.drawLine({start:{x:margin,y:y+4},end:{x:width-margin,y:y+4},thickness:.6,color:line});
     }
-    pdf.setTitle('Presupuesto - '+String(b.name||'Trabajo'));pdf.setAuthor('Moi Finanzas');pdf.setSubject('Trabajos previstos, materiales y mano de obra');
+    pdf.setTitle('Presupuesto - '+String(b.name||'Trabajo'));pdf.setSubject('Trabajos previstos, materiales y mano de obra');
     newPage();
     paragraph(b.name||'Trabajo por concretar',{font:bold,size:17});
     paragraph('Cliente: '+(b.client||'Por concretar'),{size:11});
@@ -81,7 +80,10 @@
     if(c.travel.total)amountRow('Desplazamiento previsto',c.travel.total);
     const includeContingency=options.mode!=='base';
     if(includeContingency&&c.contingency)amountRow('Imprevistos ('+Number(b.contingencyPct||0)+'% sobre costes)',c.contingency);
-    const total=includeContingency?c.recommended:c.base;
+    const calculatedTotal=includeContingency?c.recommended:c.base;
+    const total=Number.isFinite(options.agreedTotal)&&options.agreedTotal>=0?Math.round(options.agreedTotal*100)/100:calculatedTotal;
+    const adjustment=Math.round((total-calculatedTotal)*100)/100;
+    if(adjustment)amountRow('Otros ajustes del importe acordado',adjustment);
     ensure(82);y-=10;
     page.drawRectangle({x:margin,y:y-52,width:contentWidth,height:52,color:ink});
     page.drawText('TOTAL PRESUPUESTADO',{x:margin+14,y:y-31,size:11,font:bold,color:rgb(1,1,1)});
@@ -94,7 +96,7 @@
     paragraph('Presupuesto orientativo sujeto al alcance y a las cantidades indicadas. No se han añadido impuestos automáticamente.',{size:9,color:muted});
     const pages=pdf.getPages();pages.forEach((p,i)=>{
       p.drawLine({start:{x:margin,y:43},end:{x:width-margin,y:43},thickness:.6,color:line});
-      p.drawText('Moi Finanzas · Presupuesto',{x:margin,y:28,size:8,font:normal,color:muted});
+      p.drawText('Presupuesto',{x:margin,y:28,size:8,font:normal,color:muted});
       const label=(i+1)+' / '+pages.length;p.drawText(label,{x:width-margin-normal.widthOfTextAtSize(label,8),y:28,size:8,font:normal,color:muted});
     });
     return pdf.save();

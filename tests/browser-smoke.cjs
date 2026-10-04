@@ -932,6 +932,47 @@ async function run() {
         assert.equal(loads,2);assert.deepEqual((await currentState(f.page)).budgets[0],b);assert.deepEqual(f.errors,[]);
       }finally{await f.context.close();}
     });
+    for(const mobile of [false,true])await test(`Labor revision to 500 preserves materials, receipts, original PDF and history (${mobile?'mobile':'desktop'})`,async()=>{
+      const b={...sampleBudget('labor-budget','Cambio de bañera por plato de ducha'),timeQty:12,hourlyRate:25,items:[{id:'plate',name:'Plato de ducha',qty:1,unit:'unidad',unitPrice:150}],workDescription:'Retirada de bañera\nInstalación de plato de ducha',status:'aprobado'};
+      const p=sampleProject('labor-project',b.name,{budgetId:b.id,budgetSnapshot:clone(b),budgetSettings:{extraKmCost:0},agreedBudgetMode:'base',revenue:450,plannedItems:clone(b.items),estimatedOtherCosts:150});
+      const payment={id:'advance',type:'ingreso',incomeKind:'payment',amount:100,date:'2026-10-04',projectId:p.id,concept:'Anticipo',projectCost:'no'};
+      const f=await fixture(browser,origin,{mobile,remote:{[OWNER_A]:state(OWNER_A,{projects:[p],budgets:[b],movements:[payment]})}});
+      try{
+        await login(f.page);await navigate(f.page,'projects');
+        await f.page.locator('#projectList').getByRole('button',{name:'Ver',exact:true}).click();
+        await f.page.locator('#projectDetail [data-project-action="quote"]').click();
+        await f.page.locator('#budgetDetail [data-budget-action="labor"]').click();
+        assert.equal(await f.page.locator('#laborPrevious').inputValue(),'300');
+        await f.page.locator('#laborRevisionValue').fill('500');
+        await f.page.locator('#laborRevisionReason').fill('Reparación adicional del desagüe');
+        assert.match(await f.page.locator('#laborRevisionPreview').innerText(),/650,00/);
+        assert.match(await f.page.locator('#laborRevisionPreview').innerText(),/550,00/);
+        if(mobile)await f.page.screenshot({path:path.join(ARTIFACTS,'labor-revision-mobile.png'),fullPage:true});
+        await f.page.locator('#laborRevisionForm button[type="submit"]').click();await synced(f.page);
+        let saved=await currentState(f.page),updated=saved.projects[0];
+        assert.equal(updated.revenue,650);assert.equal(updated.laborAmount,500);assert.equal(updated.laborRevisions.length,1);
+        assert.deepEqual(updated.plannedItems,p.plannedItems);assert.equal(updated.estimatedOtherCosts,150);
+        assert.deepEqual(saved.movements,[payment]);assert.deepEqual(updated.budgetSnapshot,b);assert.deepEqual(saved.budgets,[b]);
+        assert.equal(await projectMetric(f.page,'Cobrado'),100);assert.equal(await projectMetric(f.page,'Pendiente de cobrar'),550);
+        const downloaded=f.page.waitForEvent('download');await f.page.locator('#projectDetail [data-project-action="pdf"]').click();
+        await (await downloaded).saveAs(path.join(ARTIFACTS,`revision-${mobile?'mobile':'desktop'}.pdf`));
+        const original=f.page.waitForEvent('download');await f.page.locator('#projectDetail [data-project-action="original-pdf"]').click();
+        await (await original).saveAs(path.join(ARTIFACTS,`revision-original-${mobile?'mobile':'desktop'}.pdf`));
+        await f.page.locator('#projectDetail [data-project-action="labor"]').click();
+        await f.page.locator('#laborRevisionMode').selectOption('extra');await f.page.locator('#laborRevisionValue').fill('50');
+        await f.page.locator('#laborRevisionReason').fill('Remate adicional');
+        await f.page.locator('#laborRevisionForm button[type="submit"]').click();await synced(f.page);
+        assert.equal((await currentState(f.page)).projects[0].revenue,700);
+        await f.page.locator('#projectDetail [data-project-action="labor"]').click();
+        assert.equal(await f.page.locator('#laborPrevious').inputValue(),'550');
+        await f.page.locator('#laborRevisionValue').fill('900');await f.page.locator('#laborRevisionCancel').click();
+        assert.equal((await currentState(f.page)).projects[0].revenue,700);
+        await f.page.reload({waitUntil:'load'});await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('Inicia sesión'));await login(f.page);
+        saved=await currentState(f.page);assert.equal(saved.projects[0].laborRevisions.length,2);assert.equal(saved.projects[0].currentBudgetSnapshot.laborAmount,550);
+        assert.deepEqual(saved.movements,[payment]);assert.equal(saved.projects[0].revenue,700);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
     await test('Existing budget retains zero quantity, custom units, item IDs and approval metadata when edited', async () => {
       const budget = {
         ...sampleBudget('legacy-budget', 'Materiales heredados'),

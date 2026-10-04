@@ -46,10 +46,18 @@ Preservar exportación/importación JSON, CSV y diagnóstico. Actualizar la cach
 - `budget-pdf.js` genera PDF A4 localmente con `vendor/pdf-lib-1.17.1.min.js` (licencia MIT adjunta). Carga diferida, paginación y reintento tras fallo de carga. No envía documentos a servicios externos. Precache incluye generador y biblioteca.
 - Guía actual: `USAGE_v180.md`. Se conservan los flujos de abonos, compras e inversión de 1.7.0 y las reglas de sincronización.
 
+## Ampliación 1.8.1
+
+- `revision-core.js` y `revision-ui.js` permiten cambiar el total acordado de mano de obra o sumar un extra sin registrar un ingreso. El delta se aplica a `project.revenue` y no modifica materiales, compras, movimientos ni retiradas.
+- `laborRevisions` conserva motivo, fecha, importe anterior/nuevo y delta. `currentBudgetSnapshot` es el documento actualizado; `budgetSnapshot` conserva el original. Las revisiones usan la última copia acordada, independientemente de cambios posteriores en el borrador o en la previsión.
+- En legado se conserva el cobro inicial anterior antes de cambiar revenue (`paymentTracking:true`, `legacyCollected` igual al cobro inicial previo). No inventar un abono por el ajuste.
+- PDF sin marca en encabezado, pie o autor. El actualizado admite total acordado y muestra las diferencias del desglose en una línea de otros ajustes. El original no se recalcula con la nueva mano de obra.
+- Ver `USAGE_v181.md`. Continúan vigentes las reglas de sincronización y conservación de datos.
+
 ## Ideas posteriores
 
 Ampliar asistentes a fontanería, albañilería, reformas, sanitarios o climatización sobre el motor común, cuando se solicite. Mantener revisión manual de materiales y precios. Las recomendaciones eléctricas siguen siendo orientativas y deben verificarse según REBT/ITC aplicable, instalación, fabricante y profesional competente.
 
 ## Verificación
 
-Ver `TESTING.md` y `USAGE_v180.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.
+Ver `TESTING.md` y `USAGE_v181.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.

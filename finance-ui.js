@@ -10,14 +10,16 @@ function projectFinanceMarkup(p){
   const movements=db.movements.filter(m=>m.projectId===p.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const payments=movements.filter(m=>m.type==="ingreso");
   const purchases=movements.filter(m=>m.type==="gasto");
-  const quote=db.budgets.find(b=>b.id===p.budgetId)||p.budgetSnapshot;
+  const quote=p.currentBudgetSnapshot||db.budgets.find(b=>b.id===p.budgetId)||p.budgetSnapshot;
   function history(rows){return rows.length?rows.map(m=>`<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${m.investment?"Inversión":m.incomeKind==="payment"?"Abono":escapeHtml(m.category||m.type)}</div></div><div><strong>${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-edit-movement="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-delete-movement="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`).join(""):'<p class="muted">Todavía no hay movimientos registrados.</p>';}
   return `<div class="section-heading"><div><div class="muted">${escapeHtml(p.client||"Sin cliente")} · ${escapeHtml(p.status)}</div><h2>${escapeHtml(p.name)}</h2></div><button type="button" class="secondary small" data-project-action="close">Cerrar</button></div>
     <div class="finance-metrics">${financeMetric(projectExtraIncome(p.id)>0?"Acordado + extras":"Acordado",agreed)}${financeMetric("Cobrado",collected)}${financeMetric("Pendiente",remaining)}</div>
     ${over>0?`<p class="finance-help">Hay ${eur(over)} cobrados por encima del importe acordado. Revisa los abonos o el precio del proyecto.</p>`:""}
     ${p.paymentTracking!==true?'<div class="calc-result"><strong>Revisa los cobros anteriores</strong><p class="muted">El importe de la versión anterior se conserva como cobrado hasta que lo revises. Puedes corregirlo en «Editar proyecto» → «Cobros anteriores».</p></div>':""}
     <div class="toolbar section"><button type="button" data-project-action="payment">+ Registrar abono</button><button type="button" class="secondary" data-project-action="expense">+ Gasto / material</button><button type="button" class="secondary" data-project-action="edit">Editar proyecto</button></div>
-    ${quote?`<div class="toolbar"><button type="button" class="secondary" data-project-action="pdf">${p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto"}</button>${db.budgets.some(b=>b.id===p.budgetId)?'<button type="button" class="secondary" data-project-action="quote">Consultar / editar presupuesto</button>':""}</div>`:""}
+    <div class="toolbar"><button type="button" data-project-action="labor">Ajustar mano de obra / trabajo extra</button></div>
+    ${quote?`<div class="toolbar section"><button type="button" class="secondary" data-project-action="pdf">${p.currentBudgetSnapshot?"PDF actualizado":p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto"}</button>${p.currentBudgetSnapshot&&p.budgetSnapshot?'<button type="button" class="secondary" data-project-action="original-pdf">PDF original</button>':""}${db.budgets.some(b=>b.id===p.budgetId)?'<button type="button" class="secondary" data-project-action="quote">Consultar / editar presupuesto de origen</button>':""}</div>`:""}
+    ${(p.laborRevisions||[]).length?`<details class="compact-section"><summary>Ajustes de mano de obra (${p.laborRevisions.length})</summary>${p.laborRevisions.map(r=>`<div class="finance-line"><div><strong>${escapeHtml(r.reason)}</strong><div class="muted">${escapeHtml(String(r.date).slice(0,10))} · ${eur(r.previousLabor)} → ${eur(r.newLabor)}</div><div class="muted">Cambio acordado: ${eur(r.delta)}. No es un cobro.</div></div></div>`).join('')}</details>`:""}
     ${p.workDescription?`<details class="compact-section"><summary>Trabajos a realizar</summary><p style="white-space:pre-wrap">${escapeHtml(p.workDescription)}</p></details>`:""}
     <div class="finance-metrics">${financeMetric("Costes reales",costs)}${financeMetric("Beneficio",profit(p))}${financeMetric("Caja del proyecto",projectCashAvailable(p))}</div>
     <p class="muted finance-help">Beneficio: acordado menos costes, incluido lo pendiente de cobro. Caja: cobrado menos salidas y retiradas.</p>
@@ -56,13 +58,15 @@ function bindProjectFinance(p){
     if(action==="edit"||action==="materials"){editProject(p.id);if(action==="materials")projectMaterialsDetails.open=true;}
     if(action==="transfer"){projectDetailDialog.close();openTransferForProject(p.id);}
     if(action==="delete")deleteProject(p.id);
+    if(action==="labor")openLaborRevision(p.id);
     if(action==="quote"){projectDetailDialog.close();showBudget(p.budgetId);}
-    if(action==="pdf"){
-      const quote=p.budgetSnapshot||db.budgets.find(b=>b.id===p.budgetId);if(!quote)return;
+    if(action==="pdf"||action==="original-pdf"){
+      const original=action==="original-pdf",quote=(!original&&p.currentBudgetSnapshot)||p.budgetSnapshot||db.budgets.find(b=>b.id===p.budgetId);if(!quote)return;
+      const label=button.textContent;
       button.disabled=true;button.textContent="Generando PDF…";
-      try{await MoiBudgetPdf.download(quote,p.budgetSettings||db.settings,{mode:p.agreedBudgetMode||"recommended"});}
+      try{await MoiBudgetPdf.download(quote,p.budgetSettings||db.settings,{mode:p.agreedBudgetMode||"recommended",...(!original&&p.currentBudgetSnapshot?{agreedTotal:MoiFinance.projectRevenue(db,p)}:{})});}
       catch(error){alert("No se pudo generar el PDF: "+error.message);}
-      finally{button.disabled=false;button.textContent=p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto";}
+      finally{button.disabled=false;button.textContent=label;}
     }
   });
   projectDetail.querySelectorAll("[data-buy-item]").forEach(button=>button.onclick=()=>{
