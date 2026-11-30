@@ -34,5 +34,23 @@
       budgetSnapshot:p.budgetSnapshot||original,budgetSettings:clone(p.budgetSettings||settings||{}),
       currentBudgetSnapshot:b,laborRevisions:[...(p.laborRevisions||[]),entry]};
   }
-  return Object.freeze({quote,labor,calculate,revise});
+  function reviseQuote(p,newBudget,settings={},input={}){
+    const b={...newBudget,items:Array.isArray(newBudget.items)?newBudget.items:[]},previous=quote(p),savedSettings=clone(p.budgetSettings||settings);
+    if(!String(b.name||'').trim())throw Error('Indica el nombre del trabajo.');
+    const fields=['laborAmount','timeQty','hoursPerDay','hourlyRate','distanceKm','trips','consumption','fuelPrice','extraKm','contingencyPct'];
+    for(const key of fields){if(b[key]!=null&&(!Number.isFinite(Number(b[key]))||Number(b[key])<0))throw Error('Revisa los importes y cantidades del documento.');}
+    if(!Array.isArray(b.items))b.items=[];
+    for(const item of b.items){if(!String(item.name||'').trim()||!Number.isFinite(Number(item.qty))||!Number.isFinite(Number(item.unitPrice))||Number(item.qty)<0||Number(item.unitPrice)<0)throw Error('Revisa el nombre, la cantidad y el precio de cada material.');}
+    const before=Q.calculate(previous,savedSettings),after=Q.calculate(b,savedSettings),mode=p.agreedBudgetMode==='base'?'base':'recommended';
+    const delta=F.amount(after[mode]-before[mode]),newRevenue=F.amount(Number(p.revenue||0)+delta);
+    if(!Number.isFinite(newRevenue)||newRevenue<0)throw Error('El nuevo total del proyecto no puede ser negativo.');
+    const now=input.date||new Date().toISOString();b.updatedAt=now;
+    return {...p,revenue:newRevenue,paymentTracking:true,legacyCollected:F.initialCollected(p),
+      budgetSnapshot:p.budgetSnapshot||previous,budgetSettings:savedSettings,currentBudgetSnapshot:clone(b),
+      plannedItems:b.items.map(item=>({...((p.plannedItems||[]).find(old=>old.id&&old.id===item.id)||{}),...item})),estimatedOtherCosts:F.amount(after.materials+Number(p.additionalEstimatedCosts||0)),
+      laborMode:b.laborMode||'time',laborAmount:after.labor,estimatedHours:Q.hours(b),targetHourlyRate:Number(b.hourlyRate||0),workDescription:b.workDescription||'',
+      distanceKm:b.distanceKm||0,trips:b.trips??1,roundTrip:b.roundTrip||'si',consumption:b.consumption??savedSettings.consumption??0,fuelPrice:b.fuelPrice??savedSettings.fuelPrice??0,extraKm:b.extraKm||0,
+      quoteRevisions:[...(p.quoteRevisions||[]),{id:input.id,date:now,previousRevenue:F.amount(p.revenue),newRevenue,delta,previousSnapshot:previous}]};
+  }
+  return Object.freeze({quote,labor,calculate,revise,reviseQuote});
 });

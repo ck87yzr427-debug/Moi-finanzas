@@ -5,7 +5,7 @@
 Node.js 20 o superior:
 
 ```sh
-node --test tests/finance-core.test.cjs tests/sw.test.cjs tests/quote-core.test.cjs tests/revision-core.test.cjs
+node --test tests/finance-core.test.cjs tests/sw.test.cjs tests/quote-core.test.cjs tests/revision-core.test.cjs tests/budget-style.test.cjs tests/documents.test.cjs
 ```
 
 Para la prueba de navegador instala Playwright en el entorno de desarrollo y usa Chrome/Chromium. `PLAYWRIGHT_MODULE` permite indicar la ruta del paquete y `CHROME_PATH` la del navegador cuando no se detecta. También admite `NODE_PATH` para dependencias preinstaladas.
@@ -42,3 +42,12 @@ La emulación móvil usa Chromium, no Safari en un iPhone físico. Supabase est�
 ## Referencias de interfaz
 
 Se mantienen los controles nativos de [diálogos](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog) y [secciones desplegables](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details). Los botones de acción dentro de formularios declaran su tipo para evitar cierres o envíos involuntarios.
+
+
+## Cobertura de 1.9.0
+
+58 pruebas de módulos y 28 recorridos de navegador (86 en total). Incluyen normalización y contraste del estilo; revisión completa del documento con conservación del original, offset acordado, pagos y legado; PDF con las tres tipografías y logo incrustado; tablas extensas e incluso un material que ocupa varias páginas; dependencias nuevas en caché.
+
+Los recorridos nuevos en escritorio/móvil verifican editar el acuerdo vigente tras una revisión de mano de obra, cantidades y precios decimales, estilo por documento, vista previa sin guardar/cerrar, confirmación y cancelación, conservación de compras/abonos, PDF original y de trabajo realizado, y persistencia después de recargar.
+
+Se revisaron visualmente PDF A4 de presupuesto y trabajo con datos ficticios y siete páginas de prueba de materiales. Extracción de texto adicional confirma encabezados, importes, límites de página y que Trabajo realizado no usa el encabezado Presupuesto. Chromium emulado y Supabase simulado; no sustituye una comprobación en Safari/iPhone real.

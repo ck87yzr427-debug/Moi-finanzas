@@ -1,4 +1,4 @@
-const CACHE = "moi-finanzas-v181-labor-revisions";
+const CACHE = "moi-finanzas-v190-documentos";
 const CORE = [
   "./",
   "./index.html",
@@ -14,6 +14,8 @@ const CORE = [
   "./quote-core.js",
   "./revision-core.js",
   "./revision-ui.js",
+  "./budget-style.js",
+  "./brand-logo.js",
   "./budget-pdf.js",
   "./vendor/pdf-lib-1.17.1.min.js"
 ];
@@ -52,7 +54,7 @@ self.addEventListener("fetch", event => {
   }
 
   const path=new URL(req.url).pathname;
-  if(["supabase-config.js","work-assistants.js","finance-core.js","finance-ui.js","quote-core.js","budget-pdf.js","revision-core.js","revision-ui.js"].some(file=>path.endsWith("/"+file))){
+  if(["supabase-config.js","work-assistants.js","finance-core.js","finance-ui.js","quote-core.js","budget-pdf.js","budget-style.js","brand-logo.js","revision-core.js","revision-ui.js"].some(file=>path.endsWith("/"+file))){
     event.respondWith(fetch(req,{cache:"no-store"}).then(resp=>{
       if(resp && resp.status===200){
         const copy=resp.clone();

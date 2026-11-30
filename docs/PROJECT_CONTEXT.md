@@ -61,3 +61,13 @@ Ampliar asistentes a fontanería, albañilería, reformas, sanitarios o climatiz
 ## Verificación
 
 Ver `TESTING.md` y `USAGE_v181.md`. Las pruebas usan datos ficticios; no necesitan credenciales reales ni modifican Supabase de producción.
+
+
+## Ampliación 1.9.0
+
+- PDF técnico con tabla de materiales/cantidades/precios, marca de agua y logo original de solucionesdemoises.es incrustado localmente en brand-logo.js.
+- budget-style.js normaliza b.pdfStyle: accent, secondary, font (modern/classic/technical), service, watermark, reference, address, validDays y paymentTerms. b.documentType selecciona quote/work en borradores; las descargas de proyecto eligen tipo explícitamente. Campos aditivos copiados en los snapshots y exportación JSON.
+- Presentación del PDF plegable, presets de servicio, colores libres con contraste automático, vista de estilo y descarga del borrador sin guardar.
+- editProjectDocument carga currentBudgetSnapshot o budgetSnapshot, nunca el borrador antiguo cuando existe acuerdo. reviseQuote aplica explícitamente diferencias de cantidades/precios/alcance al proyecto conservando el original, offsets acordados, abonos, compras e identidad de materiales. quoteRevisions guarda el snapshot previo. Actualiza previsiones sin crear movimientos y congela cobro inicial legado.
+- Trabajo realizado usa el acuerdo actual y el libro de movimientos para cobrado/pendiente; no inventa horas reales. No es factura ni recibo de pago. Materiales del documento son acordados, no compras efectivas.
+- SW v190 incluye estilos y marca para funcionamiento local; no altera cachés de datos, auth ni SQL/RPC. Guía: USAGE_v190.md.

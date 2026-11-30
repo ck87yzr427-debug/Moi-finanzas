@@ -1,4 +1,4 @@
-# Moi Finanzas 1.7.0
+# Moi Finanzas 1.9.0
 
 PWA en español para preparar presupuestos, controlar proyectos, cobros y gastos, y separar el dinero de Trabajo y Personal.
 
@@ -6,13 +6,17 @@ PWA en español para preparar presupuestos, controlar proyectos, cobros y gastos
 
 ## Novedades
 
+- Presupuesto técnico y PDF de trabajo realizado con el logo de Soluciones de Moisés.
+- Colores, tipografías y descripción del servicio personalizables por documento.
+- Revisión de documentos aprobados, cantidades y precios con conservación del original y cobros.
+
 - Presupuestos con materiales, cantidades y precios visibles y editables después de guardar.
 - Abonos por proyecto, pendiente de cobro y caja separados del precio acordado.
 - Registro de compras desde los materiales previstos, sin descontarlos dos veces.
 - Herramientas como inversión en Trabajo, con edición e historial.
 - Proyectos por estado y secciones secundarias plegables para móvil.
 
-Lee [cómo utilizar la versión 1.7.0](docs/USAGE_v170.md), la [base del proyecto](docs/PROJECT_CONTEXT.md) y las [pruebas](docs/TESTING.md).
+Lee [cómo utilizar la versión 1.9.0](docs/USAGE_v190.md), la [base del proyecto](docs/PROJECT_CONTEXT.md) y las [pruebas](docs/TESTING.md).
 
 ## Incluye
 - Proyectos y trabajos.
@@ -41,4 +45,3 @@ debe servirse desde una web HTTPS.
 
 ## Hosting gratuito recomendado
 Puedes publicar la carpeta en GitHub Pages, Netlify o Cloudflare Pages.
-

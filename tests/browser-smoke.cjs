@@ -917,6 +917,51 @@ async function run() {
         assert.deepEqual(f.errors,[]);
       }finally{await f.context.close();}
     });
+    for(const mobile of [false,true])await test(`Personalized project document edits quantities, preserves original/cash and exports work (${mobile?'mobile':'desktop'})`,async()=>{
+      const b={...sampleBudget('styled-budget','Cambio de bañera por plato de ducha'),laborMode:'fixed',laborAmount:300,items:[{id:'plate',name:'Plato de ducha',qty:1,unit:'unidad',unitPrice:150}],workDescription:'Instalación de plato de ducha',contingencyPct:10,status:'aprobado'};
+      const current={...clone(b),laborAmount:500};
+      const p=sampleProject('styled-project',b.name,{budgetId:b.id,budgetSnapshot:clone(b),currentBudgetSnapshot:current,budgetSettings:{extraKmCost:0},agreedBudgetMode:'base',revenue:650,status:'finalizado',end:'2026-11-30',actualHours:16,plannedItems:clone(b.items),estimatedOtherCosts:150});
+      const payment={id:'advance',type:'ingreso',incomeKind:'payment',amount:100,date:'2026-11-30',projectId:p.id,concept:'Anticipo',projectCost:'no'};
+      const purchase={id:'purchase',type:'gasto',amount:150,date:'2026-11-30',projectId:p.id,plannedItemId:'plate',concept:'Compra plato',projectCost:'si'};
+      const f=await fixture(browser,origin,{mobile,remote:{[OWNER_A]:state(OWNER_A,{projects:[p],budgets:[b],movements:[payment,purchase]})}});
+      try{
+        await login(f.page);await f.page.evaluate(()=>showProject('styled-project'));
+        await f.page.locator('[data-project-action="edit-document"]').click();
+        assert.equal(await f.page.locator('#budgetLaborAmount').inputValue(),'500');
+        await f.page.locator('#budgetItems summary').first().click();
+        await f.page.locator('.bi-qty').fill('1.25');await f.page.locator('.bi-price').fill('180');
+        await f.page.locator('#budgetPdfDetails > summary').click();
+        await f.page.locator('#budgetPdfPreset').selectOption('acabados');
+        await f.page.locator('#budgetPdfService').fill('Renovación de baños');
+        await f.page.locator('#budgetPdfAccent').fill('#ffffff');await f.page.locator('#budgetPdfSecondary').fill('#b56640');
+        await f.page.locator('#budgetPdfType').selectOption('work');
+        await f.page.locator('#budgetPdfReference').fill('TR-TEST-001');
+        assert.equal(await f.page.locator('#budgetPdfPreviewTitle').innerText(),'TRABAJO REALIZADO');
+        assert.match(await f.page.locator('#budgetPdfPreviewTotal').innerText(),/725,00/);
+        assert.equal(await f.page.locator('#budgetPdfPreview').evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
+        const draft=f.page.waitForEvent('download');await f.page.locator('#budgetPdfDownloadPreview').click();
+        const preview=await draft;assert.match(preview.suggestedFilename(),/^Trabajo-realizado-/);
+        assert.equal(await f.page.locator('#budgetDialog').evaluate(el=>el.open),true);
+        assert.deepEqual((await currentState(f.page)).projects[0],p,'preview does not save');
+        await f.page.screenshot({path:path.join(ARTIFACTS,`document-style-${mobile?'mobile':'desktop'}.png`),fullPage:true});
+        if(mobile)assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await f.page.locator('#budgetForm button[type="submit"]').click();await synced(f.page);
+        let saved=await currentState(f.page),updated=saved.projects[0];
+        assert.equal(updated.revenue,725);assert.equal(updated.currentBudgetSnapshot.laborAmount,500);assert.equal(updated.currentBudgetSnapshot.items[0].qty,1.25);
+        assert.equal(updated.currentBudgetSnapshot.pdfStyle.font,'classic');assert.equal(updated.currentBudgetSnapshot.pdfStyle.service,'Renovación de baños');
+        assert.deepEqual(updated.budgetSnapshot,b);assert.deepEqual(saved.budgets,[b]);assert.deepEqual(saved.movements,[payment,purchase]);
+        assert.equal(updated.estimatedOtherCosts,225);assert.equal(updated.quoteRevisions.length,1);
+        const work=f.page.waitForEvent('download');await f.page.locator('[data-project-action="work-pdf"]').click();await (await work).saveAs(path.join(ARTIFACTS,`trabajo-${mobile?'mobile':'desktop'}.pdf`));
+        const original=f.page.waitForEvent('download');await f.page.locator('[data-project-action="original-pdf"]').click();await (await original).saveAs(path.join(ARTIFACTS,`styled-original-${mobile?'mobile':'desktop'}.pdf`));
+        await f.page.reload({waitUntil:'load'});await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('Inicia sesión'));await login(f.page);
+        await f.page.evaluate(()=>showProject('styled-project'));await f.page.locator('[data-project-action="edit-document"]').click();
+        assert.equal(await f.page.locator('#budgetPdfFont').inputValue(),'classic');assert.equal(await f.page.locator('#budgetPdfReference').inputValue(),'TR-TEST-001');
+        assert.equal(await f.page.locator('.bi-qty').inputValue(),'1.25');
+        await f.page.locator('#budgetLaborAmount').fill('999');await f.page.locator('#budgetForm').getByRole('button',{name:'Cancelar',exact:true}).click();
+        assert.equal((await currentState(f.page)).projects[0].revenue,725);assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+
     await test('PDF library failure can be retried without modifying the budget',async()=>{
       const b=sampleBudget('pdf-retry','Prueba de descarga');
       const f=await fixture(browser,origin,{remote:{[OWNER_A]:state(OWNER_A,{budgets:[b]})}});

@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const CACHE = "moi-finanzas-v181-labor-revisions";
+const CACHE = "moi-finanzas-v190-documentos";
 const BASE = "https://example.test/Moi-finanzas/";
 const SOURCE = fs.readFileSync(require.resolve("../sw.js"), "utf8");
 
@@ -86,7 +86,7 @@ function request(path, { method = "GET", mode = "cors" } = {}) {
   return { url: new URL(path, BASE).href, method, mode };
 }
 
-test("installation precaches v181 including quote and PDF offline dependencies", async () => {
+test("installation precaches v190 including quote and PDF offline dependencies", async () => {
   const app = worker();
   await app.dispatch("install");
   assert.deepEqual(app.calls.open, [CACHE]);
@@ -95,7 +95,7 @@ test("installation precaches v181 including quote and PDF offline dependencies",
   assert.deepEqual(app.calls.addAll[0].requests, [
     "./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
     "./icon-maskable-512.png", "./apple-touch-icon.png", "./supabase-config.js",
-    "./work-assistants.js", "./finance-core.js", "./finance-ui.js", "./quote-core.js", "./revision-core.js", "./revision-ui.js", "./budget-pdf.js", "./vendor/pdf-lib-1.17.1.min.js"
+    "./work-assistants.js", "./finance-core.js", "./finance-ui.js", "./quote-core.js", "./revision-core.js", "./revision-ui.js", "./budget-style.js", "./brand-logo.js", "./budget-pdf.js", "./vendor/pdf-lib-1.17.1.min.js"
   ]);
   assert.equal(app.calls.skipWaiting, 1);
 });
@@ -117,7 +117,7 @@ test("activation deletes old app cache and preserves every data vault", async ()
   assert.equal(app.calls.claim, 1);
 });
 
-for (const file of ["finance-core.js", "finance-ui.js", "quote-core.js", "budget-pdf.js", "revision-core.js", "revision-ui.js"]) {
+for (const file of ["finance-core.js", "finance-ui.js", "quote-core.js", "budget-pdf.js", "budget-style.js", "brand-logo.js", "revision-core.js", "revision-ui.js"]) {
   test(file + " uses the network first and refreshes its cached copy", async () => {
     const fresh = response("fresh " + file);
     const app = worker({
