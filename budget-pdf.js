@@ -1,8 +1,8 @@
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('./quote-core.js'),require('./budget-style.js'),require('./brand-logo.js'),()=>Promise.resolve(require('./vendor/pdf-lib-1.17.1.min.js')));
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./quote-core.js'),require('./budget-style.js'),require('./brand-logo.js'),require('./receipt-core.js'),()=>Promise.resolve(require('./vendor/pdf-lib-1.17.1.min.js')));
   else {
     let loading;
-    root.MoiBudgetPdf=factory(root.MoiQuote,root.MoiBudgetStyle,root.MoiBrand,()=>{
+    root.MoiBudgetPdf=factory(root.MoiQuote,root.MoiBudgetStyle,root.MoiBrand,root.MoiReceipts,()=>{
       if(root.PDFLib)return Promise.resolve(root.PDFLib);
       if(!loading)loading=new Promise((resolve,reject)=>{
         const script=document.createElement('script');script.src='./vendor/pdf-lib-1.17.1.min.js';
@@ -13,14 +13,15 @@
       return loading;
     });
   }
-})(typeof globalThis!=='undefined'?globalThis:this,function(Quote,Style,Brand,loadLibrary){
+})(typeof globalThis!=='undefined'?globalThis:this,function(Quote,Style,Brand,Receipts,loadLibrary){
   'use strict';
   const money=value=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(value).replace(/\u00a0/g,' ');
   const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.split('-').reverse().join('/'):String(value||'Por concretar');
   async function create(b,settings={},options={}){
     const {PDFDocument,StandardFonts,rgb}=await loadLibrary();
     const pdf=await PDFDocument.create(),style=Style.normalize(options.style||b.pdfStyle);
-    const work=options.type==='work',title=work?'TRABAJO REALIZADO':'PRESUPUESTO';
+    const receipt=options.type==='receipt'?Receipts.validate(options.receipt):null;
+    const work=options.type==='work',title=receipt?Receipts.titles[receipt.kind]:work?'TRABAJO REALIZADO':'PRESUPUESTO';
     const families={modern:[StandardFonts.Helvetica,StandardFonts.HelveticaBold],classic:[StandardFonts.TimesRoman,StandardFonts.TimesRomanBold],technical:[StandardFonts.Courier,StandardFonts.CourierBold]};
     const [normal,bold]=await Promise.all(families[style.font].map(f=>pdf.embedFont(f)));
     const logo=await pdf.embedJpg(Brand.logoDataUrl);
@@ -94,6 +95,47 @@
         if(offset<all)tablePage();
       }
     }
+    function finish(){
+      const pages=pdf.getPages();pages.forEach((p,i)=>{
+        p.drawLine({start:{x:margin,y:43},end:{x:width-margin,y:43},thickness:.6,color:line});
+        p.drawText(Brand.website,{x:margin,y:28,size:8,font:normal,color:muted});
+        const label=(i+1)+' / '+pages.length;p.drawText(label,{x:width-margin-normal.widthOfTextAtSize(label,8),y:28,size:8,font:normal,color:muted});
+      });
+      return pdf.save();
+    }
+    if(receipt){
+      const r=receipt;
+      pdf.setTitle(title+' - '+r.reference);pdf.setSubject('Adelantos y justificantes de movimientos');
+      newPage();paragraph(b.name||'Trabajo / servicio',{font:bold,size:16});
+      paragraph('Referencia: '+r.reference+'  |  Fecha: '+date(r.date),{size:9,color:muted});
+      if(r.kind==='request'&&r.dueDate)paragraph('Fecha prevista de pago: '+date(r.dueDate),{size:9,color:muted});
+      section('01','Datos de las partes');
+      const columns=[[r.kind==='paid'?'Profesional / pagador':'Profesional / receptor',r.issuer],[r.kind==='paid'?'Destinatario del pago':'Cliente / pagador',r.client]].map(([label,p])=>{
+        const entries=[[label,bold,8],[p.name,bold,11],[p.taxId?'NIF / identificación: '+p.taxId:'',normal,9],[p.address,normal,9],[p.contact,normal,9]];
+        return entries.filter(([v])=>v).flatMap(([v,font,size])=>wrap(v,font,size,cw/2-28).map(line=>({line,font,size})));
+      });
+      const partyHeight=Math.max(...columns.map(lines=>lines.reduce((h,line)=>h+line.size+6,0)))+22;
+      ensure(partyHeight+12);page.drawRectangle({x:margin,y:y-partyHeight,width:cw,height:partyHeight,color:pale});
+      columns.forEach((lines,column)=>{let baseline=y-14;lines.forEach(({line,font,size})=>{text(line,margin+12+column*cw/2,baseline-size,size,font);baseline-=size+6;});});y-=partyHeight+12;
+      section('02','Concepto');paragraph(r.concept,{size:10});
+      ensure(75);y-=6;page.drawRectangle({x:margin,y:y-52,width:cw,height:52,color:accent});
+      text({request:'IMPORTE SOLICITADO',received:'IMPORTE RECIBIDO',paid:'IMPORTE PAGADO'}[r.kind],margin+14,y-31,10,bold,onAccent);
+      right(money(r.amount),width-margin-14,y-34,23,bold,onAccent,195);y-=68;
+      const method={transfer:'Transferencia bancaria',cash:'Efectivo',card:'Tarjeta',other:'Otro medio'}[r.method];
+      paragraph((r.kind==='request'?'Forma de pago prevista: ':'Forma de pago declarada: ')+method,{size:9});
+      paragraph(r.kind==='request'?'Solicitud de adelanto para el trabajo indicado. No acredita que se haya recibido el dinero.':r.kind==='received'?'El profesional declara haber recibido del cliente el importe indicado, a cuenta del trabajo descrito.':'El profesional declara haber abonado al destinatario el importe indicado por el concepto descrito.',{size:9});
+      if(r.bank.iban||r.bank.name||r.bank.holder){
+        section('03',r.kind==='paid'?'Cuenta del destinatario':'Datos bancarios para el pago');
+        if(r.bank.holder)paragraph('Titular: '+r.bank.holder,{size:10});
+        if(r.bank.iban)paragraph('IBAN: '+r.bank.iban.replace(/(.{4})/g,'$1 ').trim(),{font:bold,size:11});
+        if(r.bank.name)paragraph('Entidad: '+r.bank.name,{size:9});
+        if(r.bank.bic)paragraph('BIC / SWIFT: '+r.bank.bic,{size:9});
+      }
+      if(r.notes){section('04','Observaciones');paragraph(r.notes,{size:9});}
+      if(r.kind!=='request'){ensure(58);y-=30;page.drawLine({start:{x:margin,y},end:{x:margin+220,y},color:line,thickness:.7});y-=8;paragraph('Firma del profesional emisor',{size:8,color:muted});}
+      paragraph('Este documento no sustituye una factura.',{size:8,color:muted});
+      return finish();
+    }
     pdf.setTitle((work?'Trabajo realizado':'Presupuesto')+' - '+String(b.name||'Trabajo'));
     pdf.setSubject(work?'Relación del trabajo e importes registrados':'Trabajos, materiales y mano de obra');
     newPage();paragraph(b.name||'Trabajo por concretar',{font:bold,size:17,gap:9});
@@ -130,17 +172,12 @@
     if(missing)paragraph('Pendiente de valorar: '+missing+' material(es) tienen precio 0 €. Revisar los importes.',{size:9,color:muted});
     if(style.paymentTerms||b.notes){section('04','Condiciones y observaciones');if(style.paymentTerms)paragraph(style.paymentTerms,{size:9});if(b.notes)paragraph(b.notes,{size:9});}
     paragraph(work?'Documento de trabajo. No acredita por sí solo el pago ni sustituye una factura.':'Los trabajos adicionales deberán valorarse y acordarse antes de realizarlos.',{size:8.5,color:muted,gap:4});
-    const pages=pdf.getPages();pages.forEach((p,i)=>{
-      p.drawLine({start:{x:margin,y:43},end:{x:width-margin,y:43},thickness:.6,color:line});
-      p.drawText(Brand.website,{x:margin,y:28,size:8,font:normal,color:muted});
-      const label=(i+1)+' / '+pages.length;p.drawText(label,{x:width-margin-normal.widthOfTextAtSize(label,8),y:28,size:8,font:normal,color:muted});
-    });
-    return pdf.save();
+    return finish();
   }
   async function download(b,settings,options={}){
     const bytes=await create(JSON.parse(JSON.stringify(b)),settings,options);
     const blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
-    const link=document.createElement('a');link.href=url;link.download=(options.type==='work'?'Trabajo-realizado-':'Presupuesto-')+String(b.name||'trabajo').replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,80)+'.pdf';
+    const link=document.createElement('a');link.href=url;link.download=(options.type==='receipt'?'Recibo-'+String(options.receipt?.reference||'')+'-':options.type==='work'?'Trabajo-realizado-':'Presupuesto-')+String(b.name||'trabajo').replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,80)+'.pdf';
     document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   return Object.freeze({create,download});

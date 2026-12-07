@@ -962,6 +962,61 @@ async function run() {
       }finally{await f.context.close();}
     });
 
+    for(const mobile of [false,true])await test(`Receipt request, received advance and outgoing payment preserve accounting (${mobile?'mobile':'desktop'})`,async()=>{
+      const p=sampleProject('receipt-project','Reforma de prueba',{revenue:825});
+      const expense={id:'receipt-expense',projectId:p.id,type:'gasto',amount:20,date:'2026-12-07',concept:'Compra de prueba',projectCost:'si'};
+      const f=await fixture(browser,origin,{mobile,remote:{[OWNER_A]:state(OWNER_A,{projects:[p],movements:[expense]})}});
+      try{
+        await login(f.page);await f.page.evaluate(()=>showProject('receipt-project'));
+        await f.page.locator('[data-project-action="receipt"]').click();
+        await f.page.locator('#receiptIssuerName').fill('Profesional de prueba');await f.page.locator('#receiptIssuerTax').fill('ID-FICTICIO');
+        await f.page.locator('#receiptAmount').fill('325');await f.page.locator('#receiptDate').fill('2026-12-07');
+        await f.page.locator('#receiptReference').fill('ANT-TEST');await f.page.locator('#receiptConcept').fill('Adelanto para materiales');
+        await f.page.locator('#receiptBankDetails > summary').click();await f.page.locator('#receiptBankHolder').fill('Profesional de prueba');
+        await f.page.locator('#receiptIban').fill('ES8200000000000000000001');await f.page.locator('#receiptDownload').click();
+        assert.match(await f.page.locator('#receiptError').innerText(),/IBAN/);assert.equal((await currentState(f.page)).projects[0].paymentDocuments,undefined);
+        await f.page.locator('#receiptIban').fill('ES82 0000 0000 0000 0000 0000');await f.page.locator('#receiptRemember').check();
+        const requested=f.page.waitForEvent('download');await f.page.locator('#receiptDownload').click();await (await requested).saveAs(path.join(ARTIFACTS,`receipt-request-${mobile?'mobile':'desktop'}.pdf`));await synced(f.page);
+        let saved=await currentState(f.page);assert.deepEqual(saved.movements,[expense]);assert.equal(saved.projects[0].revenue,825);assert.equal(saved.settings.receiptProfile.bank.iban,'ES8200000000000000000000');
+        await f.page.locator('#receiptClose').click();await f.page.locator('[data-project-action="payment"]').click();
+        await f.page.locator('#paymentAmount').fill('325');await f.page.locator('#paymentDate').fill('2026-12-07');await f.page.locator('#paymentConcept').fill('Adelanto recibido');
+        await f.page.locator('#paymentSaveReceipt').click();await synced(f.page);
+        assert.equal(await f.page.locator('#receiptKind').inputValue(),'received');assert.equal(await f.page.locator('#receiptAmount').inputValue(),'325');
+        assert.equal(await f.page.locator('#receiptAmount').getAttribute('readonly'),'');assert.equal(await f.page.locator('#receiptIssuerName').inputValue(),'Profesional de prueba');
+        const received=f.page.waitForEvent('download');await f.page.locator('#receiptDownload').click();await (await received).saveAs(path.join(ARTIFACTS,`receipt-received-${mobile?'mobile':'desktop'}.pdf`));await synced(f.page);
+        saved=await currentState(f.page);const documents=saved.projects[0].paymentDocuments;assert.equal(documents.length,2);assert.equal(saved.movements.length,2);assert.equal(saved.projects[0].revenue,825);
+        const repeated=f.page.waitForEvent('download');await f.page.locator('#receiptDownload').click();await repeated;await synced(f.page);
+        assert.equal((await currentState(f.page)).movements.length,2);assert.equal((await currentState(f.page)).projects[0].paymentDocuments.length,2);
+        await f.page.locator('#receiptSaved').selectOption('');await f.page.locator('#receiptKind').selectOption('paid');
+        await f.page.locator('#receiptSource').selectOption('receipt-expense');await f.page.locator('#receiptClientName').fill('Proveedor de prueba');
+        assert.equal(await f.page.locator('#receiptIban').inputValue(),'');assert.equal(await f.page.locator('#receiptAmount').inputValue(),'20');
+        const paid=f.page.waitForEvent('download');await f.page.locator('#receiptDownload').click();await paid;await synced(f.page);
+        assert.equal((await currentState(f.page)).projects[0].paymentDocuments.length,3);assert.equal((await currentState(f.page)).movements.length,2);
+        await f.page.locator('#receiptClose').click();await f.page.reload({waitUntil:'load'});await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('Inicia sesión'));await login(f.page);
+        await f.page.evaluate(()=>showProject('receipt-project'));await f.page.locator('[data-project-action="receipt"]').click();
+        assert.equal(await f.page.locator('#receiptSaved option').count(),4);await f.page.locator('#receiptSaved').selectOption(documents.find(d=>d.kind==='received').id);
+        assert.equal(await f.page.locator('#receiptAmount').inputValue(),'325');assert.equal(await f.page.locator('#receiptIban').inputValue(),'ES8200000000000000000000');
+        await f.page.locator('#receiptBankDetails > summary').click();await f.page.screenshot({path:path.join(ARTIFACTS,`receipt-form-${mobile?'mobile':'desktop'}.png`),fullPage:true});
+        if(mobile)assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+    await test('Receipt from unsaved budget returns to draft without losing changes or creating payments',async()=>{
+      const f=await fixture(browser,origin,{mobile:true});
+      try{
+        await login(f.page);await f.page.evaluate(()=>openBudget());await f.page.locator('#budgetName').fill('Borrador con adelanto');await f.page.locator('#budgetClient').fill('Cliente ficticio');
+        await f.page.locator('#budgetPdfDetails > summary').click();await f.page.locator('#budgetPdfReceipt').click();
+        await f.page.locator('#receiptAmount').fill('50');await f.page.locator('#receiptDate').fill('2026-12-07');
+        const dl=f.page.waitForEvent('download');await f.page.locator('#receiptDownload').click();await dl;
+        assert.equal((await currentState(f.page)).budgets.length,0);await f.page.locator('#receiptClose').click();
+        assert.equal(await f.page.locator('#budgetName').inputValue(),'Borrador con adelanto');
+        await f.page.locator('#budgetForm button[type="submit"]').click();await synced(f.page);
+        const saved=await currentState(f.page);assert.equal(saved.budgets[0].paymentDocuments.length,1);assert.equal(saved.movements.length,0);
+        await f.page.evaluate(id=>createProjectFromBudget(id,'base'),saved.budgets[0].id);await synced(f.page);assert.deepEqual((await currentState(f.page)).projects[0].paymentDocuments,saved.budgets[0].paymentDocuments);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+
     await test('PDF library failure can be retried without modifying the budget',async()=>{
       const b=sampleBudget('pdf-retry','Prueba de descarga');
       const f=await fixture(browser,origin,{remote:{[OWNER_A]:state(OWNER_A,{budgets:[b]})}});

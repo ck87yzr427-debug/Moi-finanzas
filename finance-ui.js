@@ -19,7 +19,7 @@ function projectFinanceMarkup(p){
     <div class="toolbar section"><button type="button" data-project-action="payment">+ Registrar abono</button><button type="button" class="secondary" data-project-action="expense">+ Gasto / material</button><button type="button" class="secondary" data-project-action="edit">Editar proyecto</button></div>
     <div class="toolbar"><button type="button" data-project-action="labor">Ajustar mano de obra / trabajo extra</button></div>
     ${quote?`<div class="toolbar section"><button type="button" class="secondary" data-project-action="pdf">${p.currentBudgetSnapshot?"PDF actualizado":p.agreedBudgetMode?"PDF aprobado":"PDF del presupuesto"}</button>${p.currentBudgetSnapshot&&p.budgetSnapshot?'<button type="button" class="secondary" data-project-action="original-pdf">PDF original</button>':""}${db.budgets.some(b=>b.id===p.budgetId)?'<button type="button" class="secondary" data-project-action="quote">Consultar / editar presupuesto de origen</button>':""}</div>`:""}
-    <div class="toolbar section"><button type="button" class="secondary" data-project-action="edit-document">Editar documento y precios</button><button type="button" data-project-action="work-pdf">PDF trabajo realizado</button></div>
+    <div class="toolbar section"><button type="button" class="secondary" data-project-action="edit-document">Editar documento y precios</button><button type="button" data-project-action="work-pdf">PDF trabajo realizado</button><button type="button" class="secondary" data-project-action="receipt">Recibos y adelantos</button></div>
     ${(p.quoteRevisions||[]).length?`<details class="compact-section"><summary>Cambios del documento (${p.quoteRevisions.length})</summary>${p.quoteRevisions.map(r=>`<div class="finance-line"><span>${escapeHtml(String(r.date).slice(0,10))}</span><strong>${eur(r.previousRevenue)} → ${eur(r.newRevenue)}</strong></div>`).join('')}</details>`:""}
     ${(p.laborRevisions||[]).length?`<details class="compact-section"><summary>Ajustes de mano de obra (${p.laborRevisions.length})</summary>${p.laborRevisions.map(r=>`<div class="finance-line"><div><strong>${escapeHtml(r.reason)}</strong><div class="muted">${escapeHtml(String(r.date).slice(0,10))} · ${eur(r.previousLabor)} → ${eur(r.newLabor)}</div><div class="muted">Cambio acordado: ${eur(r.delta)}. No es un cobro.</div></div></div>`).join('')}</details>`:""}
     ${p.workDescription?`<details class="compact-section"><summary>Trabajos a realizar</summary><p style="white-space:pre-wrap">${escapeHtml(p.workDescription)}</p></details>`:""}
@@ -63,6 +63,7 @@ function bindProjectFinance(p){
     if(action==="labor")openLaborRevision(p.id);
     if(action==="quote"){projectDetailDialog.close();showBudget(p.budgetId);}
     if(action==="edit-document")editProjectDocument(p.id);
+    if(action==="receipt")openReceipt("project",p.id);
     if(action==="work-pdf"){
       if(p.status!=="finalizado"&&!confirm("El proyecto sigue en curso. ¿Los trabajos descritos en el documento ya están realizados? Revisa el alcance en Editar documento y precios antes de emitirlo."))return;
       const quote=MoiRevisions.quote(p,db.budgets.find(b=>b.id===p.budgetId)),label=button.textContent;
@@ -98,7 +99,7 @@ function bindProjectFinance(p){
 function openPayment(id,movementId=""){
   const p=db.projects.find(x=>x.id===id);if(!p)return;
   projectDetailDialog.close();
-  paymentForm.reset();paymentProjectId.value=id;paymentMovementId.value=movementId;paymentProjectName.textContent=p.name;
+  paymentForm.reset();paymentReceiptHint.hidden=true;paymentProjectId.value=id;paymentMovementId.value=movementId;paymentProjectName.textContent=p.name;
   paymentDate.value=today();paymentConcept.value="Abono del proyecto";
   paymentLegacyWrap.hidden=p.paymentTracking===true;
   paymentLegacyChoice.required=p.paymentTracking!==true;
@@ -126,6 +127,7 @@ paymentForm.addEventListener("submit",event=>{
   delete movement.plannedItemId;
   if(existing)db.movements[db.movements.indexOf(existing)]=movement;else db.movements.push(movement);
   paymentDialog.close();saveDB();showProject(p.id);
+  if(paymentForm.dataset.receiptAfter==="1")openReceipt("project",p.id,movement.id);
 });
 function updateMovementContext(){
   const income=movementType.value==="ingreso"&&!!movementProject.value;

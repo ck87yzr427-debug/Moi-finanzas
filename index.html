@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
-  <meta name="app-version" content="1.9.0-personalized-pdf">
+  <meta name="app-version" content="1.10.0-receipts">
   <title>Moi Finanzas</title>
-  <meta name="moi-build" content="1.9.0">
+  <meta name="moi-build" content="1.10.0">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -298,7 +298,7 @@
 
       <div class="card section">
         <h2>Datos y copia de seguridad</h2>
-        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.9.0 · Presupuestos personalizados</div>
+        <div class="muted" style="margin-bottom:10px">Moi Finanzas 1.10.0 · Recibos y adelantos</div>
         <p class="muted">Los datos se guardan en este dispositivo. No se conecta con ningún banco.</p>
         <div class="toolbar">
           <button id="exportJson">Exportar copia</button>
@@ -710,6 +710,7 @@
         <p class="muted" id="budgetPdfLinkedNotice" hidden>Estás editando el presupuesto de origen. Guardar o descargar esta vista previa no modifica el importe ni el PDF acordado del proyecto. El documento original se conserva.</p>
         <p class="muted">La vista previa utiliza tus cantidades y precios actuales. Después puedes seguir editando y guardar el presupuesto.</p>
         <button type="button" class="secondary" id="budgetPdfDownloadPreview">Descargar vista previa</button>
+        <button type="button" class="secondary" id="budgetPdfReceipt">Recibos y adelantos</button>
       </div>
     </details>
 
@@ -805,7 +806,7 @@
       <div><label for="paymentDate">Fecha</label><input id="paymentDate" type="date" required></div>
     </div>
     <label for="paymentConcept">Concepto</label><input id="paymentConcept" required placeholder="Anticipo, segundo abono, pago final…">
-    <div class="toolbar modal-actions"><button type="button" class="secondary" id="cancelPayment">Cancelar</button><button type="submit">Guardar abono</button></div>
+    <p id="paymentReceiptHint" class="muted" hidden>Completa el abono y pulsa Guardar y preparar recibo para añadir los datos del cliente y los tuyos.</p><div class="toolbar modal-actions"><button type="button" class="secondary" id="cancelPayment">Cancelar</button><button type="submit">Guardar abono</button><button type="button" class="secondary" id="paymentSaveReceipt">Guardar y preparar recibo</button></div>
   </form>
 </dialog>
 <dialog id="laborRevisionDialog">
@@ -828,6 +829,7 @@
 <script src="./revision-core.js"></script>
 <script src="./budget-style.js"></script>
 <script src="./brand-logo.js"></script>
+<script src="./receipt-core.js"></script>
 <script src="./budget-pdf.js"></script>
 <script src="./finance-ui.js"></script>
 <script src="./revision-ui.js"></script>
@@ -1761,7 +1763,7 @@ if("serviceWorker" in navigator){
   function budgetCalc(b){return MoiQuote.calculate(b,db.settings);}
   function updateLaborMode(){budgetLaborFixedWrap.hidden=budgetLaborMode.value!=="fixed";budgetHourlyWrap.hidden=budgetLaborMode.value==="fixed";updateBudgetTotals();}
 
-  let editingItems=[],editingDocumentBase=null,editingAgreementProjectId='';
+  let editingItems=[],editingDocumentBase=null,editingAgreementProjectId='',editingReceiptDocs=null;
   function readPdfStyle(){return MoiBudgetStyle.normalize({accent:budgetPdfAccent.value,secondary:budgetPdfSecondary.value,font:budgetPdfFont.value,service:budgetPdfService.value,watermark:budgetPdfWatermark.value==='si',reference:budgetPdfReference.value,address:budgetPdfAddress.value,validDays:budgetPdfValidDays.value,paymentTerms:budgetPdfPaymentTerms.value});}
   function fillPdfStyle(b={}){
     const s=MoiBudgetStyle.normalize(b.pdfStyle);budgetStatus.parentElement.hidden=!!editingAgreementProjectId;
@@ -1788,6 +1790,11 @@ if("serviceWorker" in navigator){
       const proposed=p?MoiRevisions.reviseQuote(p,b,db.settings):null;
       await MoiBudgetPdf.download(b,p?.budgetSettings||db.settings,{type:budgetPdfType.value,...(p?{mode:p.agreedBudgetMode||'recommended',agreedTotal:MoiFinance.projectRevenue(db,proposed)}:{}),...(p&&budgetPdfType.value==='work'?{documentDate:p.end||today(),actualHours:Number(p.actualHours||0),collected:MoiFinance.projectCollected(db,p)}:{})});
     }catch(error){alert('No se pudo generar el PDF: '+error.message);}finally{button.disabled=false;button.textContent='Descargar vista previa';}
+  };
+  budgetPdfReceipt.onclick=()=>{
+    const linked=db.projects.find(p=>p.id===editingAgreementProjectId||p.budgetId===budgetId.value);
+    if(linked){openReceipt('project',linked.id,'',{returnDialog:budgetDialog});return;}
+    openReceipt('draft',budgetId.value,'',{record:readBudgetDraft(),returnDialog:budgetDialog,save:docs=>{editingReceiptDocs=docs;}});
   };
   function itemRow(item={},index){
     const units=["unidad","día","hora","m","m²","litro","kg","otro"];
@@ -1816,7 +1823,7 @@ if("serviceWorker" in navigator){
   function readBudgetDraft(){
     const existing=editingDocumentBase||(db.budgets||[]).find(x=>x.id===budgetId.value);
     return {
-      ...existing,pdfStyle:readPdfStyle(),documentType:budgetPdfType.value,
+      ...existing,pdfStyle:readPdfStyle(),documentType:budgetPdfType.value,paymentDocuments:editingReceiptDocs||existing?.paymentDocuments||[],
       workDescription:budgetWorkDescription.value.trim(),laborMode:budgetLaborMode.value,laborAmount:Number(budgetLaborAmount.value||0),
       id:budgetId.value||uid(),name:budgetName.value.trim(),client:budgetClient.value.trim(),status:budgetStatus.value,
       start:budgetStart.value,end:budgetEnd.value,timeUnit:budgetTimeUnit.value,timeQty:Number(budgetTimeQty.value||0),
@@ -1852,14 +1859,14 @@ if("serviceWorker" in navigator){
       '<p class="muted">La mano de obra no se reduce al añadir materiales. El adelanto para comprarlos se registra como abono del proyecto cuando lo recibas.</p>';
   }
   function openBudget(){
-    editingDocumentBase=null;editingAgreementProjectId="";
+    editingDocumentBase=null;editingAgreementProjectId="";editingReceiptDocs=null;
     budgetForm.reset();fillPdfStyle();budgetForm.querySelector("h2").textContent="Preparar presupuesto";budgetId.value=uid();budgetStart.value=today();budgetTimeUnit.value="horas";budgetTimeQty.value=1;budgetHoursPerDay.value=8;
     budgetHourlyRate.value=25;budgetTrips.value=1;budgetRoundTrip.value="si";budgetConsumption.value=db.settings?.consumption||7.5;budgetFuelPrice.value=db.settings?.fuelPrice||1.65;budgetContingency.value=10;
     budgetWorkDescription.value="";budgetLaborMode.value="time";budgetLaborAmount.value=0;updateLaborMode();
     editingItems=[];budgetTravelDetails.open=false;renderEditingItems();updateBudgetTotals();budgetDialog.showModal();
   }
   function editBudget(id,focusMaterials=false,source=null,projectId=""){
-    const b=source||db.budgets.find(x=>x.id===id);if(!b)return;editingDocumentBase=source;editingAgreementProjectId=projectId;
+    const b=source||db.budgets.find(x=>x.id===id);if(!b)return;editingDocumentBase=source;editingAgreementProjectId=projectId;editingReceiptDocs=null;
     budgetDetailDialog.close();budgetForm.reset();budgetForm.querySelector("h2").textContent=projectId?"Editar documento y precios del proyecto":"Editar presupuesto";fillPdfStyle(b);
     budgetWorkDescription.value=b.workDescription||"";budgetLaborMode.value=b.laborMode||"time";budgetLaborAmount.value=b.laborAmount??0;budgetLaborFixedWrap.hidden=budgetLaborMode.value!=="fixed";budgetHourlyWrap.hidden=budgetLaborMode.value==="fixed";
     budgetId.value=b.id;budgetName.value=b.name;budgetClient.value=b.client||"";budgetStatus.value=b.status||"borrador";budgetStart.value=b.start||today();budgetEnd.value=b.end||"";
@@ -1895,7 +1902,7 @@ if("serviceWorker" in navigator){
     const zeroPriceItems=(b.items||[]).filter(item=>Number(item.qty||0)>0&&Number(item.unitPrice||0)===0).length;
     budgetDetail.innerHTML='<div class="muted">'+escapeHtml(b.client||"")+'</div><h2>'+escapeHtml(b.name)+'</h2>'+ 
       '<div class="muted">'+escapeHtml(b.status||"borrador")+' · Inicio previsto '+escapeHtml(b.start||"Sin fecha")+(b.end?' · Fin '+escapeHtml(b.end):'')+'</div>'+ 
-      '<div class="toolbar" style="margin:14px 0"><button type="button" data-budget-action="pdf" data-budget-id="'+safeId+'">Descargar PDF</button><button type="button" data-budget-action="materials" data-budget-id="'+safeId+'">Editar materiales y precios</button><button type="button" class="secondary" data-budget-action="edit" data-budget-id="'+safeId+'">Editar datos del presupuesto</button></div>'+ 
+      '<div class="toolbar" style="margin:14px 0"><button type="button" data-budget-action="pdf" data-budget-id="'+safeId+'">Descargar PDF</button><button type="button" class="secondary" data-budget-action="receipt" data-budget-id="'+safeId+'">Recibos y adelantos</button><button type="button" data-budget-action="materials" data-budget-id="'+safeId+'">Editar materiales y precios</button><button type="button" class="secondary" data-budget-action="edit" data-budget-id="'+safeId+'">Editar datos del presupuesto</button></div>'+ 
       '<div class="kpi-row"><div><div class="muted">Costes directos</div><strong>'+eur(c.direct)+'</strong></div><div><div class="muted">Mano de obra</div><strong>'+eur(c.labor)+'</strong></div><div><div class="muted">Horas previstas</div><strong>'+budgetHours(b).toFixed(1)+' h</strong></div></div>'+ 
       '<div class="calc-result"><div class="muted">Presupuesto base</div><div class="calc-big">'+eur(c.base)+'</div><div class="muted">Recomendado con imprevistos</div><div class="calc-big good">'+eur(c.recommended)+'</div></div>'+ 
       (b.workDescription?'<h3 class="section">Trabajos a realizar</h3><div style="white-space:pre-wrap">'+escapeHtml(b.workDescription)+'</div>':'')+'<h3 style="margin-top:18px">Materiales y costes previstos</h3>'+((b.items||[]).length?(b.items||[]).map(i=>'<div class="budget-material"><strong>'+escapeHtml(i.name||"Sin nombre")+'</strong></div>').join(""):'<div class="empty">Sin materiales añadidos. Puedes incorporarlos con “Editar materiales y precios”.</div>')+ 
@@ -1918,7 +1925,7 @@ if("serviceWorker" in navigator){
   window.createProjectFromBudget=function(id,mode){
     const b=db.budgets.find(x=>x.id===id);if(!b)return;const c=budgetCalc(b);
     if((db.projects||[]).some(p=>p.budgetId===id)){alert("Este presupuesto ya tiene un proyecto creado.");return;}
-    const p={id:uid(),budgetId:b.id,budgetSnapshot:JSON.parse(JSON.stringify(b)),budgetSettings:{...db.settings},agreedBudgetMode:mode,laborMode:b.laborMode||"time",laborAmount:c.labor,workDescription:b.workDescription||"",name:b.name,client:b.client||"",status:"activo",start:b.start||today(),end:"",
+    const p={id:uid(),budgetId:b.id,paymentDocuments:JSON.parse(JSON.stringify(b.paymentDocuments||[])),budgetSnapshot:JSON.parse(JSON.stringify(b)),budgetSettings:{...db.settings},agreedBudgetMode:mode,laborMode:b.laborMode||"time",laborAmount:c.labor,workDescription:b.workDescription||"",name:b.name,client:b.client||"",status:"activo",start:b.start||today(),end:"",
       revenue:MoiFinance.amount(mode==="recommended"?c.recommended:c.base),paymentTracking:true,legacyCollected:0,distanceKm:b.distanceKm||0,trips:b.trips||1,roundTrip:b.roundTrip||"si",
       consumption:b.consumption??db.settings?.consumption??0,fuelPrice:b.fuelPrice??db.settings?.fuelPrice??0,extraKm:b.extraKm||0,
       estimatedOtherCosts:budgetItemsTotal(b),additionalEstimatedCosts:0,estimatedHours:budgetHours(b),targetHourlyRate:b.hourlyRate||0,actualHours:0,actualDays:0,
@@ -1932,6 +1939,7 @@ if("serviceWorker" in navigator){
     if(action==="show")window.showBudget(id);
     else if(action==="edit"||action==="materials")editBudget(id,action==="materials");
     else if(action==="pdf")downloadBudgetPdf(id,button);
+    else if(action==="receipt")openReceipt('budget',id);
     else if(action==="labor"){const p=db.projects.find(x=>x.budgetId===id);if(p)openLaborRevision(p.id);}
     else if(action==="delete")window.deleteBudget(id);
     else if(action==="base"||action==="recommended")window.createProjectFromBudget(id,action);
@@ -2336,5 +2344,6 @@ if("serviceWorker" in navigator){
 })();
 </script>
 
+<script src="./receipt-ui.js"></script>
 </body>
 </html>

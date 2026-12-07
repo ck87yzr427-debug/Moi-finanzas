@@ -71,3 +71,13 @@ Ver `TESTING.md` y `USAGE_v181.md`. Las pruebas usan datos ficticios; no necesit
 - editProjectDocument carga currentBudgetSnapshot o budgetSnapshot, nunca el borrador antiguo cuando existe acuerdo. reviseQuote aplica explícitamente diferencias de cantidades/precios/alcance al proyecto conservando el original, offsets acordados, abonos, compras e identidad de materiales. quoteRevisions guarda el snapshot previo. Actualiza previsiones sin crear movimientos y congela cobro inicial legado.
 - Trabajo realizado usa el acuerdo actual y el libro de movimientos para cobrado/pendiente; no inventa horas reales. No es factura ni recibo de pago. Materiales del documento son acordados, no compras efectivas.
 - SW v190 incluye estilos y marca para funcionamiento local; no altera cachés de datos, auth ni SQL/RPC. Guía: USAGE_v190.md.
+
+
+## Ampliación 1.10.0
+
+- receipt-core.js valida documentos request/received/paid, identidad de partes, importes, fechas y formato general/control de IBAN. Vincula recibos a movimientos del mismo proyecto/dirección, importe y fecha actuales. No modifica el libro contable.
+- receipt-ui.js añade un diálogo de Recibos y adelantos, accesible desde PDF/presupuesto/proyecto. Los datos del documento viven en budget.paymentDocuments o project.paymentDocuments; profile opcional en settings.receiptProfile. No se escriben datos personales en archivos del repositorio.
+- Desde un borrador no guardado, los documentos se mantienen en edición hasta guardar el presupuesto. Al aprobar se copian al proyecto. Cada documento conserva identidad/banco/estilo como snapshot; descargar repetidamente actualiza su ID, sin añadir movimientos.
+- Guardar y preparar recibo en abonos usa el registro existente y abre el documento enlazado, sin duplicar ingreso. Cobros/pagos requieren movimiento registrado. Las solicitudes no alteran saldo ni precio.
+- budget-pdf.js renderiza los tres títulos e importes del recibo, no del presupuesto. Datos de partes en dos columnas, banco opcional, firma del emisor para justificantes y marca local. SW v1100 precachea los dos módulos.
+- Sigue sin cambiar auth, SQL/RPC o separación de cuentas. El diálogo se cierra al bloquearse la app y comprueba el propietario al guardar. Ver USAGE_v1100.md.
