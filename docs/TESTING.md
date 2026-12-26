@@ -60,3 +60,11 @@ Se revisaron visualmente PDF A4 de presupuesto y trabajo con datos ficticios y s
 En escritorio y móvil emulado: solicitud sin modificar saldos, validación de IBAN, perfil recordado, registro de abono y preparación del recibo, redescarga sin duplicar movimientos, pago saliente sin reutilizar la cuenta propia, persistencia tras recargar, recibo desde presupuesto no guardado sin perder edición y copia al aprobar. Todas las identidades y cuentas son ficticias y Supabase se simula.
 
 Revisión visual y extracción de texto de solicitud/recibo A4: logo, datos de las partes, importe parcial, IBAN visible, separación de pendiente/recibido, márgenes y numeración. No se ha realizado ninguna transferencia ni consulta a bancos.
+
+## Cobertura de 1.11.0
+
+68 comprobaciones de módulos y 36 recorridos de navegador (104 en total). Nuevos casos: recuerdo del correo tras recarga, Enter, error de credenciales que no reemplaza el correo válido, desactivación persistente, cambio de cuenta, cierre de sesión y almacenamiento de preferencias no disponible. Se comprueba contraseña vacía y login obligatorio al recargar.
+
+En escritorio y móvil emulado: cobro directo, proyecto finalizado en el selector, edición del mismo abono sin duplicado, relleno del saldo pendiente, compra con previsión de caja, cancelación con regreso al proyecto, búsqueda por concepto/cliente sin acentos y combinación de filtros. Se prueban segundo envío del formulario cerrado, estado sin proyectos y cierre de diálogos al perder la sesión.
+
+Las pruebas anteriores siguen verificando previsiones frente a gastos reales, inversión única, metadata, legado, conservación de recibos/documentos y separación entre cuentas. Capturas revisadas: `daily-payment-*`, `daily-expense-*` y `daily-history-*` en la carpeta de artefactos del navegador. Se usa Chromium con Supabase simulado; falta validación de teclado y PWA en Safari/iPhone real.

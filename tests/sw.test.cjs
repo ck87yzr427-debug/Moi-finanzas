@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const CACHE = "moi-finanzas-v1100-recibos";
+const CACHE = "moi-finanzas-v1110-uso-diario";
 const BASE = "https://example.test/Moi-finanzas/";
 const SOURCE = fs.readFileSync(require.resolve("../sw.js"), "utf8");
 
@@ -86,7 +86,7 @@ function request(path, { method = "GET", mode = "cors" } = {}) {
   return { url: new URL(path, BASE).href, method, mode };
 }
 
-test("installation precaches v1100 including quote and PDF offline dependencies", async () => {
+test("installation precaches v1110 including quote and PDF offline dependencies", async () => {
   const app = worker();
   await app.dispatch("install");
   assert.deepEqual(app.calls.open, [CACHE]);

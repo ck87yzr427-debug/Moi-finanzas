@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
-  <meta name="app-version" content="1.10.0-receipts">
+  <meta name="app-version" content="1.11.0-daily-use">
   <title>Moi Finanzas</title>
-  <meta name="moi-build" content="1.10.0">
+  <meta name="moi-build" content="1.11.0">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -61,6 +61,8 @@
     .section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .section-heading h2{margin:0}
     .modal-actions{margin-top:16px;justify-content:flex-end}
+    .save-feedback{padding:12px;border-radius:12px;background:#edf8f1;color:var(--good);line-height:1.5}
+    #movementForm .modal-actions,#paymentForm .modal-actions{position:sticky;bottom:-18px;background:#fff;padding:12px 0;margin-bottom:0;border-top:1px solid var(--line)}
     .finance-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
     .finance-line>div{min-width:0;overflow-wrap:anywhere}
     .finance-line .toolbar{margin-top:8px}
@@ -118,20 +120,22 @@
     <div class="auth-brand">Moi Finanzas</div>
     <div class="muted">Tus proyectos, presupuestos y finanzas quedan bloqueados hasta iniciar sesión.</div>
 
-    <div id="gateLogin" class="auth-step">
-      <label>Email</label>
-      <input id="gateEmail" type="email" autocomplete="email" placeholder="tu@email.com">
-      <label>Contraseña</label>
+    <form id="gateLogin" class="auth-step">
+      <label for="gateEmail">Email</label>
+      <input id="gateEmail" name="username" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu@email.com" required>
+      <label for="gatePassword">Contraseña</label>
       <input id="gatePassword" type="password" autocomplete="current-password" placeholder="Tu contraseña">
+      <label><input id="gateRemember" type="checkbox" checked style="width:auto"> Recordar mi usuario en este dispositivo</label>
+      <div class="muted">Se recuerda solo el correo. La contraseña se solicita al entrar.</div>
       <div class="toolbar" style="margin-top:14px">
-        <button id="gateSignIn" type="button">Entrar</button>
+        <button id="gateSignIn" type="submit">Entrar</button>
         <button id="gateSignUp" type="button" class="secondary">Crear cuenta</button>
       </div>
       <div class="toolbar" style="margin-top:8px">
         <button id="gateForgot" type="button" class="secondary">Olvidé mi contraseña</button>
         <button id="gateResend" type="button" class="secondary">Reenviar confirmación</button>
       </div>
-    </div>
+    </form>
 
     <div id="gateStatus" class="auth-status">Comprobando sesión…</div>
   </div>
@@ -158,8 +162,9 @@
     </div>
   </div>
   <main>
+    <p id="saveNotice" class="save-feedback" role="status" hidden></p>
     <section id="view-dashboard">
-      <div class="toolbar" style="margin-bottom:14px"><button type="button" id="quickBudget">+ Presupuesto</button><button type="button" class="secondary" id="quickProjects">Ver mis proyectos</button></div>
+      <div class="toolbar" style="margin-bottom:14px"><button type="button" id="quickPayment">+ Cobro</button><button type="button" class="secondary" id="quickBudget">+ Presupuesto</button><button type="button" class="secondary" id="quickProjects">Ver mis proyectos</button></div>
       <div class="grid" id="dashboardMetrics"></div>
 
 
@@ -219,7 +224,7 @@
           <h2>Dinero de Trabajo</h2>
           <div class="muted">Cobros, compras y herramientas del negocio.</div>
         </div>
-        <button id="newMovement">+ Movimiento</button>
+        <div class="toolbar"><button id="newPayment">+ Cobro</button><button id="newMovement" class="secondary">+ Gasto</button></div>
       </div>
       <div class="grid section" id="workMetrics"></div>
       <details class="section card" id="investmentsSection">
@@ -230,11 +235,16 @@
       </details>
       <div class="section card">
         <h3>Historial de movimientos</h3>
-        <div class="row3">
-          <div><label>Desde</label><input type="date" id="filterFrom"></div>
-          <div><label>Hasta</label><input type="date" id="filterTo"></div>
-          <div><label>Proyecto</label><select id="filterProject"></select></div>
+        <div class="row2">
+          <div><label for="filterSearch">Buscar movimiento</label><input id="filterSearch" type="search" placeholder="Concepto, cliente, proyecto o categoría"></div>
+          <div><label for="filterType">Mostrar</label><select id="filterType"><option value="">Todos</option><option value="ingreso">Cobros e ingresos</option><option value="gasto">Gastos y compras</option><option value="investment">Herramientas e inversión</option></select></div>
         </div>
+        <details class="compact-section"><summary>Filtrar por fecha y proyecto</summary><div class="row3">
+          <div><label for="filterFrom">Desde</label><input type="date" id="filterFrom"></div>
+          <div><label for="filterTo">Hasta</label><input type="date" id="filterTo"></div>
+          <div><label for="filterProject">Proyecto</label><select id="filterProject"></select></div>
+        </div><p></p></details>
+        <div class="toolbar section"><button id="clearMovementFilters" type="button" class="secondary small">Limpiar filtros</button><span id="movementResults" class="muted" role="status"></span></div>
         <div id="movementTable" style="margin-top:12px;overflow:auto"></div>
       </div>
     </section>
@@ -471,31 +481,27 @@
 
 <dialog id="movementDialog">
   <form method="dialog" class="modal" id="movementForm">
-    <h2>Registrar movimiento</h2>
+    <h2>Registrar gasto</h2>
     <input type="hidden" id="movementId">
+    <label for="movementProject">¿Para qué proyecto?</label>
+    <select id="movementProject"></select>
+    <label for="movementAmount">Importe pagado (€)</label>
+    <input id="movementAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required>
+    <label for="movementConcept">¿Qué has pagado?</label>
+    <input id="movementConcept" required placeholder="Ej. Compra de material">
     <div class="row2">
-      <div>
-        <label>Tipo</label>
+      <div><label for="movementDate">Fecha</label><input id="movementDate" type="date" required></div>
+      <div><label for="movementCategory">Categoría</label><select id="movementCategory"></select></div>
+    </div>
+    <p id="movementPreview" class="calc-result" aria-live="polite"></p>
+    <details id="movementMore" class="compact-section"><summary>Más opciones y notas</summary>
+        <label for="movementType">Tipo de movimiento</label>
         <select id="movementType">
           <option value="gasto">Gasto</option>
           <option value="ingreso">Ingreso</option>
           <option value="ahorro">Ahorro</option>
           <option value="traspaso">Traspaso</option>
         </select>
-      </div>
-      <div>
-        <label>Importe (€)</label>
-        <input id="movementAmount" type="number" min="0.01" step="0.01" required>
-      </div>
-    </div>
-    <div class="row2">
-      <div><label>Fecha</label><input id="movementDate" type="date" required></div>
-      <div><label>Categoría</label><select id="movementCategory"></select></div>
-    </div>
-    <label>Concepto</label>
-    <input id="movementConcept" required placeholder="Ej. Yego para ir a buscar material">
-    <label>Proyecto asociado</label>
-    <select id="movementProject"></select>
     <div id="movementIncomeWrap" class="hidden">
       <label for="movementIncomeKind">Este ingreso es</label>
       <select id="movementIncomeKind"><option value="payment">Un abono del precio acordado</option><option value="extra">Un trabajo extra cobrado, fuera del precio acordado</option></select>
@@ -503,14 +509,14 @@
     </div>
     <div class="row2" id="movementCostWrap">
       <div>
-        <label>¿Es coste del proyecto?</label>
+        <label for="movementProjectCost">¿Es coste del proyecto?</label>
         <select id="movementProjectCost">
           <option value="si">Sí, resta al beneficio</option>
           <option value="no">No</option>
         </select>
       </div>
       <div>
-        <label>Tipo de coste</label>
+        <label for="movementCostType">Tipo de coste</label>
         <select id="movementCostType">
           <option value="directo">Directo</option>
           <option value="herramienta">Herramienta/equipo</option>
@@ -521,11 +527,12 @@
     </div>
     <div class="muted" id="movementInvestmentHint" hidden>Compra de herramienta registrada como inversión. Reduce la caja de Trabajo; solo resta al margen de un proyecto si eliges imputarle el coste.</div>
     <label id="movementInvestmentWrap"><input id="movementInvestment" type="checkbox" style="width:auto"> Registrar como inversión en herramientas / equipo</label>
-    <label>Notas</label>
+    <label for="movementNotes">Notas</label>
     <textarea id="movementNotes" rows="2" placeholder="Ej. Café durante jornada, 12 km de desplazamiento..."></textarea>
-    <div class="toolbar" style="margin-top:16px;justify-content:flex-end">
-      <button type="button" class="secondary" onclick="movementDialog.close()">Cancelar</button>
-      <button value="default">Guardar</button>
+    </details>
+    <div class="toolbar modal-actions">
+      <button type="button" class="secondary" id="cancelMovement">Cancelar</button>
+      <button value="default" id="saveMovement">Guardar gasto</button>
     </div>
   </form>
 </dialog>
@@ -789,6 +796,15 @@
   </div>
 </dialog>
 
+<dialog id="paymentPickerDialog">
+  <form id="paymentPickerForm" class="modal">
+    <h2>Registrar cobro</h2>
+    <label for="paymentPickProject">¿De qué proyecto has recibido el pago?</label>
+    <select id="paymentPickProject" required></select>
+    <p class="muted" id="paymentPickHint">El cobro descontará el importe pendiente del proyecto.</p>
+    <div class="toolbar modal-actions"><button type="button" class="secondary" onclick="paymentPickerDialog.close()">Cancelar</button><button type="submit" id="paymentPickContinue">Continuar</button></div>
+  </form>
+</dialog>
 <dialog id="paymentDialog">
   <form method="dialog" class="modal" id="paymentForm">
     <h2>Registrar abono</h2>
@@ -802,7 +818,7 @@
       <select id="paymentLegacyChoice"><option value="">Selecciona una opción</option><option value="agreed">Era el precio acordado, todavía no cobrado</option><option value="collected">Era dinero ya cobrado</option></select>
     </div>
     <div class="row2">
-      <div><label for="paymentAmount">Abono recibido (€)</label><input id="paymentAmount" type="number" min="0.01" step="0.01" required></div>
+      <div><label for="paymentAmount">Abono recibido (€)</label><input id="paymentAmount" type="number" inputmode="decimal" min="0.01" step="0.01" required><button type="button" class="secondary small section" id="paymentFillPending">Cobrar todo lo pendiente</button></div>
       <div><label for="paymentDate">Fecha</label><input id="paymentDate" type="date" required></div>
     </div>
     <label for="paymentConcept">Concepto</label><input id="paymentConcept" required placeholder="Anticipo, segundo abono, pago final…">
@@ -1275,10 +1291,17 @@ function renderProjects(){
 
 function renderMovements(){
   const from=filterFrom.value, to=filterTo.value, pid=filterProject.value;
+  const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const search=normalize(filterSearch.value.trim()),type=filterType.value;
   let ms=db.movements.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   if(from) ms=ms.filter(m=>m.date>=from);
   if(to) ms=ms.filter(m=>m.date<=to);
   if(pid) ms=ms.filter(m=>m.projectId===pid);
+  if(type)ms=ms.filter(m=>type==="investment"?m.investment:m.type===type);
+  if(search)ms=ms.filter(m=>{const p=db.projects.find(p=>p.id===m.projectId);return normalize([m.concept,m.category,m.notes,p?.name,p?.client].join(" ")).includes(search);});
+  const incoming=ms.filter(m=>m.type==="ingreso").reduce((sum,m)=>sum+Number(m.amount),0);
+  const outgoing=ms.filter(m=>m.type==="gasto").reduce((sum,m)=>sum+Number(m.amount),0);
+  movementResults.textContent=`${ms.length} movimientos · Entradas ${eur(incoming)} · Gastos ${eur(outgoing)}`;
   movementTable.innerHTML=ms.length?ms.map(m=>{
     const p=db.projects.find(p=>p.id===m.projectId);
     const sign=m.type==="gasto"||m.type==="ahorro"?"−":m.type==="ingreso"?"+":"↔";
@@ -1622,7 +1645,8 @@ function openProject(){
 }
 function openMovement(){
   movementForm.reset();movementId.value="";movementDate.value=today();
-  movementForm.querySelector("h2").textContent="Registrar movimiento";
+  movementMore.open=false;saveNotice.hidden=true;
+  movementForm.querySelector("h2").textContent="Registrar gasto";
   movementConcept.placeholder="Ej. Compra de material";
   for(const key of ["returnProject","investment","plannedIndex","plannedItemId","plannedProjectId"])delete movementDialog.dataset[key];
   movementType.value="gasto";movementProjectCost.value="si";movementCostType.value="directo";
@@ -1649,6 +1673,7 @@ projectForm.addEventListener("submit",e=>{
 });
 movementForm.addEventListener("submit",e=>{
   e.preventDefault();
+  if(!movementDialog.open)return;
   const amount=Number(movementAmount.value),existing=db.movements.find(m=>m.id===movementId.value);
   if(!Number.isFinite(amount)||amount<=0||!movementConcept.value.trim())return;
   const project=db.projects.find(p=>p.id===movementProject.value);
@@ -1669,12 +1694,16 @@ movementForm.addEventListener("submit",e=>{
   const i=db.movements.findIndex(m=>m.id===obj.id); if(i>=0)db.movements[i]=obj;else db.movements.push(obj);
   const returnProject=movementDialog.dataset.returnProject;
   movementDialog.close();saveDB();if(returnProject)showProject(returnProject);
+  showMovementSaved(`${existing?"Movimiento actualizado":obj.type==="gasto"?"Gasto registrado":"Movimiento registrado"}: ${eur(obj.amount)} · ${project?.name||"General de Trabajo"}.`);
 });
 function deleteMovement(id){if(confirm("¿Eliminar este movimiento?")){db.movements=db.movements.filter(m=>m.id!==id);saveDB();}}
 
 addProjectPlannedItem.onclick=()=>{editingProjectItems.push({id:uid(),name:"",qty:1,unit:"unidad",unitPrice:0});renderProjectItems();updateBudgetRecommendation();projectMaterialsDetails.open=true;};
 newDirectProject.onclick=openProject;
 quickBudget.onclick=()=>window.openBudget();quickProjects.onclick=()=>document.querySelector('.nav [data-view="projects"]').click();
+quickPayment.onclick=openPaymentPicker;newPayment.onclick=openPaymentPicker;
+filterSearch.oninput=renderMovements;filterType.onchange=renderMovements;
+clearMovementFilters.onclick=()=>{filterSearch.value="";filterType.value="";filterFrom.value="";filterTo.value="";filterProject.value="";renderMovements();};
 newProject.onclick=openProject;newMovement.onclick=openMovement;quickExpense.onclick=openMovement;newPersonalMovement.onclick=openPersonalMovement;newTransfer.onclick=openTransfer;transferProject.onchange=updateTransferAvailable;if(window.testStorageBtn)testStorageBtn.onclick=runStorageTest;
 weekSelector.onchange=renderWeekly;filterFrom.onchange=renderMovements;filterTo.onchange=renderMovements;filterProject.onchange=renderMovements;personalMonth.onchange=renderPersonal;personalMovementType.onchange=updatePersonalCategoryOptions;
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{
@@ -2010,6 +2039,8 @@ if("serviceWorker" in navigator){
   }
   function lockApp(){
     appUnlocked=false;
+    document.querySelectorAll("dialog[open]").forEach(dialog=>dialog.close());
+    saveNotice.hidden=true;
     document.body.classList.add("auth-locked");
   }
   function unlockApp(){
@@ -2062,6 +2093,10 @@ if("serviceWorker" in navigator){
     }
 
     await readSession();
+    if(cloudUser){
+      try{localStorage.setItem("moi_login_preference_v1",JSON.stringify(gateRemember.checked?{remember:true,email:cloudUser.email}:{remember:false}));}catch(_error){/* Login works even when browser storage is unavailable. */}
+      gateEmail.value=cloudUser.email;cloudEmail.value=cloudUser.email;
+    }
     authEvent=mode==="signup"?"SIGNUP_OK":"LOGIN_OK";
     await updateGate();
   }
@@ -2307,7 +2342,21 @@ if("serviceWorker" in navigator){
     return r;
   };
 
-  gateSignIn.onclick=async()=>{try{setGateStatus("Iniciando sesión…");await doLogin("signin",gateEmail.value,gatePassword.value);gatePassword.value=""}catch(e){setGateStatus(authMessage(e),"bad")}};
+  try{
+    const preference=JSON.parse(localStorage.getItem("moi_login_preference_v1")||"null");
+    gateRemember.checked=preference?.remember!==false;
+    if(preference?.remember&&typeof preference.email==="string"){gateEmail.value=preference.email;cloudEmail.value=preference.email;}
+  }catch(_error){/* Optional preference; never block authentication. */}
+  gateRemember.onchange=()=>{
+    if(!gateRemember.checked){try{localStorage.setItem("moi_login_preference_v1",JSON.stringify({remember:false}));}catch(_error){}}
+  };
+  gateLogin.addEventListener("submit",async event=>{
+    event.preventDefault();if(gateSignIn.disabled)return;
+    gateSignIn.disabled=true;
+    try{setGateStatus("Iniciando sesión…");await doLogin("signin",gateEmail.value,gatePassword.value);gatePassword.value=""}
+    catch(e){setGateStatus(authMessage(e),"bad")}
+    finally{gateSignIn.disabled=false;}
+  });
   gateSignUp.onclick=async()=>{try{setGateStatus("Creando cuenta…");await doLogin("signup",gateEmail.value,gatePassword.value)}catch(e){setGateStatus(authMessage(e),e?.message?.startsWith("Cuenta creada")?"good":"bad")}};
   gateForgot.onclick=async()=>{try{await sendRecovery(gateEmail.value);setGateStatus("Correo de recuperación enviado.","good")}catch(e){setGateStatus(authMessage(e),"bad")}};
   gateResend.onclick=async()=>{try{await sendConfirmation(gateEmail.value);setGateStatus("Correo de confirmación reenviado.","good")}catch(e){setGateStatus(authMessage(e),"bad")}};
@@ -2316,7 +2365,7 @@ if("serviceWorker" in navigator){
   cloudSignUp.onclick=async()=>{try{await doLogin("signup",cloudEmail.value,cloudPassword.value)}catch(e){alert(authMessage(e))}};
   cloudResendConfirmation.onclick=async()=>{try{await sendConfirmation(cloudEmail.value);alert("Correo reenviado.")}catch(e){alert(authMessage(e))}};
   cloudForgotPassword.onclick=async()=>{try{await sendRecovery(cloudEmail.value);alert("Correo de recuperación enviado.")}catch(e){alert(authMessage(e))}};
-  cloudSignOut.onclick=async()=>{await cloudClient.auth.signOut();cloudSession=null;cloudUser=null;lockApp();await updateGate()};
+  cloudSignOut.onclick=async()=>{await cloudClient.auth.signOut();cloudSession=null;cloudUser=null;gatePassword.value="";cloudPassword.value="";saveNotice.hidden=true;lockApp();await updateGate()};
   cloudSyncNow.onclick=guardedSync;
 
   passwordRecoveryForm.addEventListener("submit",async e=>{

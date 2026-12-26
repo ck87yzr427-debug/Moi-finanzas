@@ -13,6 +13,7 @@ function projectFinanceMarkup(p){
   const quote=p.currentBudgetSnapshot||db.budgets.find(b=>b.id===p.budgetId)||p.budgetSnapshot;
   function history(rows){return rows.length?rows.map(m=>`<div class="finance-line"><div><strong>${escapeHtml(m.concept)}</strong><div class="muted">${escapeHtml(m.date)} · ${m.investment?"Inversión":m.incomeKind==="payment"?"Abono":escapeHtml(m.category||m.type)}</div></div><div><strong>${eur(m.amount)}</strong><div class="toolbar"><button type="button" class="secondary small" data-edit-movement="${escapeHtml(m.id)}">Editar</button><button type="button" class="danger small" data-delete-movement="${escapeHtml(m.id)}">Eliminar</button></div></div></div>`).join(""):'<p class="muted">Todavía no hay movimientos registrados.</p>';}
   return `<div class="section-heading"><div><div class="muted">${escapeHtml(p.client||"Sin cliente")} · ${escapeHtml(p.status)}</div><h2>${escapeHtml(p.name)}</h2></div><button type="button" class="secondary small" data-project-action="close">Cerrar</button></div>
+    <p id="projectSaveNotice" class="save-feedback" role="status" hidden></p>
     <div class="finance-metrics">${financeMetric(projectExtraIncome(p.id)>0?"Acordado + extras":"Acordado",agreed)}${financeMetric("Cobrado",collected)}${financeMetric("Pendiente",remaining)}</div>
     ${over>0?`<p class="finance-help">Hay ${eur(over)} cobrados por encima del importe acordado. Revisa los abonos o el precio del proyecto.</p>`:""}
     ${p.paymentTracking!==true?'<div class="calc-result"><strong>Revisa los cobros anteriores</strong><p class="muted">El importe de la versión anterior se conserva como cobrado hasta que lo revises. Puedes corregirlo en «Editar proyecto» → «Cobros anteriores».</p></div>':""}
@@ -96,11 +97,31 @@ function bindProjectFinance(p){
   projectDetail.querySelectorAll("[data-edit-movement]").forEach(b=>b.onclick=()=>editMovement(b.dataset.editMovement,p.id));
   projectDetail.querySelectorAll("[data-delete-movement]").forEach(b=>b.onclick=()=>{deleteMovement(b.dataset.deleteMovement);showProject(p.id);});
 }
+function showMovementSaved(message){
+  saveNotice.textContent=message;saveNotice.hidden=false;
+  const notice=document.getElementById("projectSaveNotice");
+  if(notice){notice.textContent=message;notice.hidden=false;}
+}
+function openPaymentPicker(){
+  paymentPickerForm.reset();saveNotice.hidden=true;
+  const projects=db.projects.slice().sort((a,b)=>(a.status==="finalizado")-(b.status==="finalizado")||a.name.localeCompare(b.name));
+  paymentPickProject.innerHTML='<option value="">Selecciona un proyecto</option>'+projects.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${escapeHtml(p.client||"Sin cliente")} · ${eur(MoiFinance.projectPending(db,p))} pendiente${p.status==="finalizado"?" · Finalizado":""}</option>`).join("");
+  paymentPickContinue.disabled=!projects.length;
+  paymentPickHint.textContent=projects.length?"El cobro descontará el importe pendiente del proyecto.":"Primero crea un proyecto o aprueba un presupuesto en Proyectos. Para otros ingresos, usa Gasto → Más opciones → Tipo de movimiento.";
+  paymentPickerDialog.showModal();
+}
+paymentPickerForm.addEventListener("submit",event=>{
+  event.preventDefault();if(!paymentPickProject.value)return;
+  paymentPickerDialog.close();openPayment(paymentPickProject.value);
+});
 function openPayment(id,movementId=""){
   const p=db.projects.find(x=>x.id===id);if(!p)return;
+  const existing=db.movements.find(m=>m.id===movementId&&m.projectId===id&&m.type==="ingreso"&&m.incomeKind==="payment");
   projectDetailDialog.close();
   paymentForm.reset();paymentReceiptHint.hidden=true;paymentProjectId.value=id;paymentMovementId.value=movementId;paymentProjectName.textContent=p.name;
-  paymentDate.value=today();paymentConcept.value="Abono del proyecto";
+  paymentForm.querySelector("h2").textContent=existing?"Editar abono":"Registrar abono";
+  paymentDate.value=existing?.date||today();paymentConcept.value=existing?.concept||"Abono del proyecto";
+  paymentAmount.value=existing?.amount||"";
   paymentLegacyWrap.hidden=p.paymentTracking===true;
   paymentLegacyChoice.required=p.paymentTracking!==true;
   updatePaymentPreview();paymentDialog.showModal();
@@ -110,14 +131,18 @@ function updatePaymentPreview(){
   const preview=p.paymentTracking===true?p:{...p,paymentTracking:true,legacyCollected:paymentLegacyChoice.value==="agreed"?0:MoiFinance.initialCollected(p)};
   const previewDB={...db,movements:db.movements.filter(m=>m.id!==paymentMovementId.value)};
   const pending=MoiFinance.projectPending(previewDB,preview);
+  paymentFillPending.dataset.amount=String(pending);
+  paymentFillPending.disabled=pending<=0||(p.paymentTracking!==true&&!paymentLegacyChoice.value);
   const entered=Number(paymentAmount.value||0);
   paymentPending.textContent=`Pendiente: ${eur(pending)} · Tras este abono: ${eur(Math.max(0,pending-entered))}${entered>pending?" · Supera el pendiente en "+eur(entered-pending):""}`;
 }
 paymentAmount.addEventListener("input",updatePaymentPreview);
+paymentFillPending.onclick=()=>{paymentAmount.value=paymentFillPending.dataset.amount;updatePaymentPreview();};
 paymentLegacyChoice.addEventListener("change",updatePaymentPreview);
 cancelPayment.onclick=()=>{paymentDialog.close();showProject(paymentProjectId.value);};
 paymentForm.addEventListener("submit",event=>{
   event.preventDefault();
+  if(!paymentDialog.open)return;
   const p=db.projects.find(x=>x.id===paymentProjectId.value),amount=Number(paymentAmount.value);
   if(!p||!Number.isFinite(amount)||amount<=0||!paymentConcept.value.trim())return;
   if(p.paymentTracking!==true&&!paymentLegacyChoice.value)return;
@@ -127,19 +152,33 @@ paymentForm.addEventListener("submit",event=>{
   delete movement.plannedItemId;
   if(existing)db.movements[db.movements.indexOf(existing)]=movement;else db.movements.push(movement);
   paymentDialog.close();saveDB();showProject(p.id);
+  showMovementSaved(`${existing?"Cobro actualizado":"Cobro registrado"}: ${eur(movement.amount)}. Pendiente del proyecto: ${eur(MoiFinance.projectPending(db,p))}.`);
   if(paymentForm.dataset.receiptAfter==="1")openReceipt("project",p.id,movement.id);
 });
 function updateMovementContext(){
   const income=movementType.value==="ingreso"&&!!movementProject.value;
   movementIncomeWrap.classList.toggle("hidden",!income);
-  movementCostWrap.classList.toggle("hidden",movementType.value!=="gasto");
+  movementCostWrap.classList.toggle("hidden",movementType.value!=="gasto"||!movementProject.value);
   movementIncomeHint.textContent=movementIncomeKind.value==="payment"?"Reduce lo pendiente de cobrar sin aumentar el precio acordado.":"Aumenta el importe total del trabajo y se registra como cobrado.";
   movementInvestmentWrap.hidden=movementType.value!=="gasto";
   const investment=movementInvestment.checked&&movementType.value==="gasto";
   movementInvestmentHint.hidden=!investment;
+  const expense=movementType.value==="gasto",p=db.projects.find(p=>p.id===movementProject.value);
+  const amount=Math.max(0,Number(movementAmount.value)||0);
+  const isEdit=!!movementId.value;
+  if(!isEdit)movementForm.querySelector("h2").textContent=investment?"Comprar herramienta / equipo":expense?"Registrar gasto":movementType.value==="ingreso"?"Registrar ingreso":"Registrar movimiento";
+  document.querySelector('label[for="movementAmount"]').textContent=expense?"Importe pagado (€)":"Importe (€)";
+  document.querySelector('label[for="movementConcept"]').textContent=expense?"¿Qué has pagado?":"Concepto";
+  saveMovement.textContent=isEdit?"Guardar cambios":expense?"Guardar gasto":"Guardar movimiento";
+  const withoutCurrent={...db,movements:db.movements.filter(m=>m.id!==movementId.value)};
+  const cash=p?MoiFinance.projectCashAvailable(withoutCurrent,p):null;
+  movementPreview.textContent=expense
+    ?p?`${p.name}: caja tras este gasto ${eur(cash-amount)}. ${movementProjectCost.value==="si"?"También se descuenta del beneficio.":"No se imputa al beneficio del proyecto."}`:`Gasto general de Trabajo. Disponible tras este gasto: ${eur(MoiFinance.totalWorkAvailable(withoutCurrent)-amount)}. No se asigna a un proyecto.`
+    :income?movementIncomeHint.textContent:"Movimiento general de Trabajo. Revisa el tipo y el concepto antes de guardar.";
 }
 function openToolInvestment(){
   openMovement();movementDialog.dataset.investment="true";
+  movementMore.open=true;
   movementInvestment.checked=true;
   movementForm.querySelector("h2").textContent="Comprar herramienta / equipo";
   movementCategory.value="Herramientas";movementCostType.value="herramienta";movementProjectCost.value="no";
@@ -148,7 +187,9 @@ function openToolInvestment(){
 }
 function editMovement(id,returnProject=""){
   const m=db.movements.find(x=>x.id===id);if(!m)return;
+  if(m.type==="ingreso"&&m.incomeKind==="payment"&&db.projects.some(p=>p.id===m.projectId)){openPayment(m.projectId,m.id);return;}
   projectDetailDialog.close();openMovement();
+  movementMore.open=true;
   movementDialog.dataset.returnProject=returnProject;
   movementDialog.dataset.investment=String(!!m.investment);
   movementInvestment.checked=!!m.investment;
@@ -174,4 +215,9 @@ newInvestment.onclick=openToolInvestment;
 movementType.addEventListener("change",updateMovementContext);
 movementProject.addEventListener("change",updateMovementContext);
 movementIncomeKind.addEventListener("change",updateMovementContext);
+movementAmount.addEventListener("input",updateMovementContext);
+movementProjectCost.addEventListener("change",updateMovementContext);
+cancelMovement.onclick=()=>{const id=movementDialog.dataset.returnProject;movementDialog.close();if(id)showProject(id);};
+movementDialog.addEventListener("cancel",event=>{event.preventDefault();cancelMovement.click();});
+paymentDialog.addEventListener("cancel",event=>{event.preventDefault();cancelPayment.click();});
 movementInvestment.addEventListener("change",()=>{if(movementInvestment.checked){movementCostType.value="herramienta";movementCategory.value="Herramientas";movementProjectCost.value="no";}updateMovementContext();});

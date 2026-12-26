@@ -81,3 +81,12 @@ Ver `TESTING.md` y `USAGE_v181.md`. Las pruebas usan datos ficticios; no necesit
 - Guardar y preparar recibo en abonos usa el registro existente y abre el documento enlazado, sin duplicar ingreso. Cobros/pagos requieren movimiento registrado. Las solicitudes no alteran saldo ni precio.
 - budget-pdf.js renderiza los tres títulos e importes del recibo, no del presupuesto. Datos de partes en dos columnas, banco opcional, firma del emisor para justificantes y marca local. SW v1100 precachea los dos módulos.
 - Sigue sin cambiar auth, SQL/RPC o separación de cuentas. El diálogo se cierra al bloquearse la app y comprueba el propietario al guardar. Ver USAGE_v1100.md.
+
+## Ampliación 1.11.0
+
+- Recordar usuario: preferencia local `moi_login_preference_v1` con `{remember:true,email}` solo después de autenticarse, o `{remember:false}` al desactivar. Nunca contiene contraseña ni sesión. Se mantiene `persistSession:false`; el correo recordado no identifica al propietario de los datos. Login admite Enter y tolera almacenamiento de preferencias no disponible.
+- Acceso a cobros desde Resumen/Trabajo mediante selector explícito de proyecto; incluye finalizados y su saldo pendiente. Abonos existentes se editan en el formulario de cobro. «Cobrar todo lo pendiente» rellena, no guarda. Datos antiguos siguen exigiendo revisión explícita.
+- Gastos con importe/concepto/proyecto/fecha/categoría visibles, otros controles plegados, previsión de caja y confirmación de registro. Cancelar vuelve al proyecto. Cobros y gastos ignoran reenvíos con diálogo ya cerrado, conservan IDs al editar y usan el mismo libro de movimientos.
+- Historial con búsqueda sin distinguir acentos, filtro de tipo, resumen de entradas/gastos y limpiar filtros. Fecha/proyecto en desplegable. No altera registros.
+- Bloquear la sesión cierra los diálogos abiertos además de ocultar la app. Sin cambios SQL/RPC ni en el esquema de estado. SW v1110 conserva cachés de datos.
+- Diagnóstico completo y mejoras pendientes: `USABILITY_REVIEW.md`. Prioridad del propietario: cobros y gastos. No confundir la revisión con telemetría real.

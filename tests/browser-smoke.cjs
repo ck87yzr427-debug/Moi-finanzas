@@ -246,6 +246,125 @@ async function run() {
   }
   try {
     browser = await chromium.launch({ executablePath, headless: true, args: ['--no-first-run'] });
+    await test('Remembered username survives reload, failed login and opt-out without storing a password', async () => {
+      const f=await fixture(browser,origin);
+      const pref='moi_login_preference_v1';
+      try{
+        await login(f.page);await synced(f.page);
+        await f.page.reload();
+        await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('Inicia sesión'));
+        assert.equal(await f.page.locator('#gateEmail').inputValue(),EMAIL_A);
+        assert.equal(await f.page.locator('#gatePassword').inputValue(),'');
+        assert.equal(await f.page.locator('.app').isVisible(),false);
+        await f.page.locator('#gateEmail').fill(EMAIL_B);
+        await f.page.locator('#gatePassword').fill('wrong-password');
+        await f.page.locator('#gatePassword').press('Enter');
+        await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('incorrectos'));
+        assert.deepEqual(await f.page.evaluate(key=>JSON.parse(localStorage.getItem(key)),pref),{remember:true,email:EMAIL_A});
+        await f.page.locator('#gateRemember').uncheck();
+        await login(f.page,EMAIL_B);await synced(f.page);
+        assert.deepEqual(await f.page.evaluate(key=>JSON.parse(localStorage.getItem(key)),pref),{remember:false});
+        await f.page.reload();
+        await f.page.waitForFunction(()=>document.querySelector('#gateStatus').textContent.includes('Inicia sesión'));
+        assert.equal(await f.page.locator('#gateEmail').inputValue(),'');
+        assert.equal(await f.page.locator('#gateRemember').isChecked(),false);
+        await f.page.locator('#gateRemember').check();
+        await login(f.page);await synced(f.page);
+        await navigate(f.page,'settings');
+        await f.page.locator('#cloudSignOut').click();
+        await f.page.waitForFunction(()=>document.body.classList.contains('auth-locked'));
+        assert.equal(await f.page.locator('#gateEmail').inputValue(),EMAIL_A);
+        assert.equal(await f.page.locator('#gatePassword').inputValue(),'');
+        assert.equal(await f.page.evaluate(()=>JSON.stringify({...localStorage}).includes('test-only-password')),false);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+    await test('Remembered username storage failure does not block login',async()=>{
+      const f=await fixture(browser,origin);
+      try{
+        await f.page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='moi_login_preference_v1')throw new Error('Test storage denied');return original.call(this,key,value);};});
+        await login(f.page);await synced(f.page);assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+    for(const mobile of [false,true])await test(`Daily cash workflow: quick collection, expense, edit, search and cancellation (${mobile?'mobile':'desktop'})`,async()=>{
+      const p=sampleProject('daily','Reforma baño',{client:'Cliente Álvarez'});
+      const final=sampleProject('finished','Cocina finalizada',{status:'finalizado'});
+      const f=await fixture(browser,origin,{mobile,remote:{[OWNER_A]:state(OWNER_A,{projects:[p,final]})}});
+      try{
+        await login(f.page);
+        await f.page.locator('#quickPayment').click();
+        assert.equal(await f.page.locator('#paymentPickProject').inputValue(),'');
+        assert.ok((await f.page.locator('#paymentPickProject').textContent()).includes('Finalizado'));
+        await f.page.locator('#paymentPickProject').selectOption(p.id);
+        await f.page.locator('#paymentPickContinue').click();
+        await f.page.locator('#paymentAmount').fill('40');
+        await f.page.locator('#paymentConcept').fill('Adelanto de baño');
+        await f.page.screenshot({path:path.join(ARTIFACTS,`daily-payment-${mobile?'mobile':'desktop'}.png`)});
+        await f.page.locator('#paymentForm button[type="submit"]').click();
+        await synced(f.page);
+        // A second queued submit cannot register a second payment after the dialog closed.
+        await f.page.evaluate(()=>document.querySelector('#paymentForm').dispatchEvent(new Event('submit',{cancelable:true})));
+        let saved=await currentState(f.page);
+        assert.equal(saved.movements.length,1);
+        assert.equal(await projectMetric(f.page,'Pendiente de cobrar'),60);
+        assert.ok((await f.page.locator('#projectSaveNotice').textContent()).includes('40,00'));
+        await f.page.locator('#projectDetail summary').filter({hasText:'Abonos e ingresos'}).click();
+        await f.page.locator(`[data-edit-movement="${saved.movements[0].id}"]`).click();
+        assert.equal(await f.page.locator('#paymentAmount').inputValue(),'40');
+        await f.page.locator('#paymentAmount').fill('50');
+        await f.page.locator('#paymentForm button[type="submit"]').click();await synced(f.page);
+        assert.equal((await currentState(f.page)).movements.length,1);
+        assert.equal(await projectMetric(f.page,'Pendiente de cobrar'),50);
+        await f.page.locator('#projectDetail [data-project-action="expense"]').click();
+        assert.equal(await f.page.locator('#movementMore').evaluate(d=>d.open),false);
+        assert.equal(await f.page.locator('#movementType').isVisible(),false);
+        await f.page.locator('#movementAmount').fill('12.50');
+        await f.page.locator('#movementConcept').fill('Cerámica baño');
+        assert.ok((await f.page.locator('#movementPreview').textContent()).includes('37,50'));
+        await f.page.screenshot({path:path.join(ARTIFACTS,`daily-expense-${mobile?'mobile':'desktop'}.png`)});
+        assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await f.page.locator('#saveMovement').click();await synced(f.page);
+        await f.page.evaluate(()=>document.querySelector('#movementForm').dispatchEvent(new Event('submit',{cancelable:true})));
+        saved=await currentState(f.page);
+        assert.equal(saved.movements.length,2);
+        assert.equal(saved.projects[0].revenue,100);
+        assert.deepEqual(saved.projects[0].plannedItems,p.plannedItems);
+        assert.equal(await projectMetric(f.page,'Costes reales del proyecto'),12.5);
+        await f.page.locator('#projectDetail [data-project-action="expense"]').click();
+        await f.page.locator('#movementAmount').fill('999');
+        await f.page.locator('#cancelMovement').click();
+        assert.equal(await f.page.locator('#projectDetailDialog').isVisible(),true);
+        assert.equal((await currentState(f.page)).movements.length,2);
+        await f.page.locator('#projectDetail [data-project-action="close"]').click();
+        await navigate(f.page,'movements');
+        await f.page.locator('#filterSearch').fill('ceramica');
+        assert.equal(await f.page.locator('#movementTable .finance-line').count(),1);
+        await f.page.locator('#filterType').selectOption('ingreso');
+        assert.equal(await f.page.locator('#movementTable .finance-line').count(),0);
+        await f.page.locator('#filterSearch').fill('alvarez');
+        assert.equal(await f.page.locator('#movementTable .finance-line').count(),1);
+        await f.page.locator('#clearMovementFilters').click();
+        assert.equal(await f.page.locator('#movementTable .finance-line').count(),2);
+        await f.page.screenshot({path:path.join(ARTIFACTS,`daily-history-${mobile?'mobile':'desktop'}.png`),fullPage:true});
+        await f.page.locator('#newPayment').click();
+        await f.page.locator('#paymentPickProject').selectOption(p.id);
+        await f.page.locator('#paymentPickContinue').click();
+        await f.page.locator('#paymentFillPending').click();
+        assert.equal(await f.page.locator('#paymentAmount').inputValue(),'50');
+        await f.page.locator('#paymentForm button[type="submit"]').click();await synced(f.page);
+        assert.equal(await projectMetric(f.page,'Pendiente de cobrar'),0);
+        assert.equal((await currentState(f.page)).movements.length,3);
+        // Losing the session must hide even an open modal outside the app container.
+        await f.page.evaluate(()=>document.querySelector('#cloudSignOut').click());
+        await f.page.waitForFunction(()=>document.body.classList.contains('auth-locked'));
+        assert.equal(await f.page.locator('dialog[open]').count(),0);
+        assert.deepEqual(f.errors,[]);
+      }finally{await f.context.close();}
+    });
+    await test('Daily quick collection with no projects makes no financial changes',async()=>{
+      const f=await fixture(browser,origin);
+      try{await login(f.page);await f.page.locator('#quickPayment').click();assert.equal(await f.page.locator('#paymentPickContinue').isDisabled(),true);assert.equal((await currentState(f.page)).movements.length,0);assert.deepEqual(f.errors,[]);}finally{await f.context.close();}
+    });
     await test('Login gate, invalid credentials and fresh reload require authentication', async () => {
       const f = await fixture(browser, origin);
       try {
@@ -586,8 +705,8 @@ async function run() {
         const payment = saved.movements.find(m => m.incomeKind === 'payment');
         await f.page.locator('#projectDetail summary').filter({ hasText: 'Abonos e ingresos' }).click();
         await f.page.locator(`#projectDetail [data-edit-movement="${payment.id}"]`).click();
-        await f.page.locator('#movementAmount').fill('40');
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#paymentAmount').fill('40');
+        await f.page.locator('#paymentForm button[type=submit]').click();
         await synced(f.page);
         assert.equal(await projectMetric(f.page, 'Pendiente de cobrar'), 60);
         assert.equal((await currentState(f.page)).movements.length, 2);
@@ -624,7 +743,7 @@ async function run() {
         await f.page.locator('#projectDetail [data-edit-movement="existing-movement"]').click();
         await f.page.locator('#movementType').selectOption('ingreso');
         await f.page.locator('#movementIncomeKind').selectOption('payment');
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#saveMovement').click();
         await f.page.locator('#paymentDialog').waitFor({ state: 'visible' });
         assert.equal(await f.page.locator('#paymentMovementId').inputValue(), original.id);
         assert.equal(await f.page.locator('#paymentLegacyWrap').isVisible(), true);
@@ -682,7 +801,7 @@ async function run() {
         await f.page.locator('#projectList .project').filter({ hasText: a.name }).getByRole('button', { name: 'Ver', exact: true }).click();
         await f.page.locator('#projectDetail [data-buy-item="0"]').click();
         await f.page.locator('#movementProject').selectOption(b.id);
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#saveMovement').click();
         await synced(f.page);
         const saved = await currentState(f.page);
         assert.equal(saved.movements.length, 1);
@@ -753,7 +872,7 @@ async function run() {
         assert.equal(await projectMetric(f.page, 'Cobrado'), 81);
         await f.page.locator('#projectDetail [data-buy-item="0"]').click();
         assert.equal(await f.page.locator('#movementAmount').inputValue(), '25.00');
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#saveMovement').click();
         await f.page.locator('#projectDetailDialog').waitFor({ state: 'visible' });
         await synced(f.page);
         assert.equal(await projectMetric(f.page, 'Costes reales del proyecto'), 25);
@@ -796,7 +915,7 @@ async function run() {
         assert.equal(await f.page.locator('#movementProjectCost').inputValue(), 'no');
         await f.page.locator('#movementAmount').fill('10');
         await f.page.locator('#movementConcept').fill('Taladro de prueba');
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#saveMovement').click();
         await synced(f.page);
         saved = await currentState(f.page);
         const tool = saved.movements.find(m => m.investment);
@@ -805,7 +924,7 @@ async function run() {
         assert.equal(await f.page.evaluate(() => totalWorkAvailable()), 46);
         await f.page.locator('#investmentList [data-investment-edit]').click();
         await f.page.locator('#movementAmount').fill('12');
-        await f.page.locator('#movementForm').getByRole('button', { name: 'Guardar', exact: true }).click();
+        await f.page.locator('#saveMovement').click();
         await synced(f.page);
         assert.equal((await currentState(f.page)).movements.filter(m => m.investment).length, 1);
         assert.equal(await f.page.evaluate(() => totalWorkAvailable()), 44);

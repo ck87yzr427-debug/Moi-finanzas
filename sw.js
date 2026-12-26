@@ -1,4 +1,4 @@
-const CACHE = "moi-finanzas-v1100-recibos";
+const CACHE = "moi-finanzas-v1110-uso-diario";
 const CORE = [
   "./",
   "./index.html",
